@@ -69,5 +69,4 @@ targets:
             LSHandlerRank: Alternate
             LSItemContentTypes:
               - net.ankiweb.apkg
-    scheme:
-      testTargets: []
+    scheme: {}
