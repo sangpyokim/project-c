@@ -33,7 +33,7 @@ xcodebuild -project Flashcards.xcodeproj -scheme Flashcards \
 
 | 인자 | 동작 |
 |---|---|
-| `-importPath <경로>` | 실행하자마자 그 apkg를 가져온다 |
+| `-importPath <경로>` | 실행하자마자 그 apkg를 가져온다 (상대 경로면 앱 홈 기준, 예: `tmp/ETS.apkg`) |
 | `-resetData YES` | 저장소와 미디어를 지우고 시작 |
 | `-expandAll YES` | 덱 트리를 모두 펼친다 |
 | `-openDeck "<덱 이름>"` | 그 덱 공부 화면을 바로 연다 (예: `ETS(DAY)::01.핵심::DAY01`) |

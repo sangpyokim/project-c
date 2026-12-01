@@ -91,7 +91,7 @@ struct FlashcardsApp: App {
 
     #if DEBUG
     /// 시뮬레이터 확인용 실행 인자
-    /// -importPath <apkg 경로> : 실행하자마자 가져오기
+    /// -importPath <apkg 경로> : 실행하자마자 가져오기 (상대 경로면 앱 홈 기준)
     /// -openDeck <덱 이름>     : 덱 공부 화면 바로 열기
     /// -resetData YES          : 저장소와 미디어를 지우고 시작
     /// -expandAll YES          : 덱 트리를 모두 펼치기
@@ -119,7 +119,11 @@ struct FlashcardsApp: App {
             events.dataChanged()
         }
         if let path = defaults.string(forKey: "importPath"), !path.isEmpty {
-            importer.importFile(at: URL(fileURLWithPath: path), securityScoped: false)
+            // 상대 경로면 앱 홈(데이터 컨테이너) 기준. 실기기에서 devicectl copy로 넣은 파일용.
+            let url = path.hasPrefix("/")
+                ? URL(fileURLWithPath: path)
+                : URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(path)
+            importer.importFile(at: url, securityScoped: false)
         }
         if let deckName = defaults.string(forKey: "openDeck"), !deckName.isEmpty {
             let context = container.mainContext
