@@ -4,6 +4,7 @@ import AnkiKit
 
 @main
 struct FlashcardsApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     private let container: ModelContainer
     @State private var importer: ImportController
     @State private var events = AppEvents()
@@ -41,20 +42,50 @@ struct FlashcardsApp: App {
                     importer.importFile(at: url, securityScoped: true, removeOriginal: inInbox)
                 }
                 .task { await onLaunch() }
+                .onChange(of: events.studySessionVersion) {
+                    // 공부를 마쳤을 때
+                    Task { await NotificationScheduler.shared.reschedule(context: container.mainContext) }
+                }
+                .onChange(of: events.dataVersion) {
+                    Task { await NotificationScheduler.shared.updateBadge(context: container.mainContext) }
+                }
         }
         .modelContainer(container)
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active {
+            switch phase {
+            case .active:
                 events.dataChanged()
+            case .background:
+                // 앱이 백그라운드로 갈 때
+                rescheduleInBackground()
+            default:
+                break
             }
         }
     }
 
     @MainActor
-    private func onLaunch() async {
-        importer.onFinished = { [events] in
-            events.dataChanged()
+    private func rescheduleInBackground() {
+        let application = UIApplication.shared
+        var taskId = UIBackgroundTaskIdentifier.invalid
+        taskId = application.beginBackgroundTask(withName: "reschedule-notifications") {
+            application.endBackgroundTask(taskId)
         }
+        Task { @MainActor in
+            await NotificationScheduler.shared.reschedule(context: container.mainContext)
+            application.endBackgroundTask(taskId)
+        }
+    }
+
+    @MainActor
+    private func onLaunch() async {
+        importer.onFinished = { [events, container] in
+            events.dataChanged()
+            // 가져오기가 끝났을 때
+            Task { await NotificationScheduler.shared.reschedule(context: container.mainContext) }
+        }
+        await NotificationScheduler.shared.requestAuthorizationOnFirstLaunch()
+        await NotificationScheduler.shared.updateBadge(context: container.mainContext)
         #if DEBUG
         handleDebugLaunchArguments()
         #endif
