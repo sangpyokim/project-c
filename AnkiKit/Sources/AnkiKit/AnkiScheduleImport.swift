@@ -35,6 +35,23 @@ public struct ImportedCardSchedule: Sendable, Equatable {
     public var lapses: Int
     public var lastReview: Date?
 
+    public init(
+        deckId: Int64, state: CardState, due: Date, newPosition: Int, isSuspended: Bool, scheduledDays: Double,
+        stability: Double, difficulty: Double, reps: Int, lapses: Int, lastReview: Date?
+    ) {
+        self.deckId = deckId
+        self.state = state
+        self.due = due
+        self.newPosition = newPosition
+        self.isSuspended = isSuspended
+        self.scheduledDays = scheduledDays
+        self.stability = stability
+        self.difficulty = difficulty
+        self.reps = reps
+        self.lapses = lapses
+        self.lastReview = lastReview
+    }
+
     /// FSRS `Card`로 변환.
     public var fsrsCard: Card {
         Card(

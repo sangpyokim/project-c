@@ -1,0 +1,102 @@
+import SwiftUI
+import SwiftData
+import AnkiKit
+
+@main
+struct FlashcardsApp: App {
+    private let container: ModelContainer
+    @State private var importer: ImportController
+    @State private var events = AppEvents()
+    @Environment(\.scenePhase) private var scenePhase
+
+    init() {
+        SettingsKey.registerDefaults()
+        // 첫 실행 때 Application Support 폴더가 없으면 SwiftData가 경고를 쏟아낸다.
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
+        let container: ModelContainer
+        do {
+            #if DEBUG
+            if UserDefaults.standard.bool(forKey: "resetData") {
+                Self.deleteStore()
+            }
+            #endif
+            container = try StudySchema.makeContainer()
+        } catch {
+            fatalError("데이터 저장소를 열 수 없습니다: \(error)")
+        }
+        self.container = container
+        _importer = State(initialValue: ImportController(container: container))
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            DeckListView()
+                .environment(importer)
+                .environment(events)
+                .onOpenURL { url in
+                    // Mac에서 AirDrop으로 보내거나 파일 앱에서 "열기"로 연 경우.
+                    // LSSupportsOpeningDocumentsInPlace = NO 이므로 Documents/Inbox에 복사본이 온다.
+                    let inInbox = url.standardizedFileURL.path.hasPrefix(AppPaths.inbox.standardizedFileURL.path)
+                    importer.importFile(at: url, securityScoped: true, removeOriginal: inInbox)
+                }
+                .task { await onLaunch() }
+        }
+        .modelContainer(container)
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                events.dataChanged()
+            }
+        }
+    }
+
+    @MainActor
+    private func onLaunch() async {
+        importer.onFinished = { [events] in
+            events.dataChanged()
+        }
+        #if DEBUG
+        handleDebugLaunchArguments()
+        #endif
+    }
+
+    #if DEBUG
+    /// 시뮬레이터 확인용 실행 인자
+    /// -importPath <apkg 경로> : 실행하자마자 가져오기
+    /// -openDeck <덱 이름>     : 덱 공부 화면 바로 열기
+    /// -resetData YES          : 저장소와 미디어를 지우고 시작
+    /// -expandAll YES          : 덱 트리를 모두 펼치기
+    @MainActor
+    private func handleDebugLaunchArguments() {
+        let defaults = UserDefaults.standard
+        if defaults.bool(forKey: "expandAll") {
+            let context = container.mainContext
+            for deck in (try? context.fetch(FetchDescriptor<StudyDeck>())) ?? [] {
+                deck.isExpanded = true
+            }
+            try? context.save()
+            events.dataChanged()
+        }
+        if let path = defaults.string(forKey: "importPath"), !path.isEmpty {
+            importer.importFile(at: URL(fileURLWithPath: path), securityScoped: false)
+        }
+        if let deckName = defaults.string(forKey: "openDeck"), !deckName.isEmpty {
+            let context = container.mainContext
+            let descriptor = FetchDescriptor<StudyDeck>(predicate: #Predicate { $0.name == deckName })
+            if let deck = try? context.fetch(descriptor).first {
+                events.openDeckRequest = deck.id
+            }
+        }
+    }
+
+    private static func deleteStore() {
+        let fileManager = FileManager.default
+        let support = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        if let items = try? fileManager.contentsOfDirectory(at: support, includingPropertiesForKeys: nil) {
+            for item in items where item.lastPathComponent.hasPrefix("default.store") || item.lastPathComponent == "Media" {
+                try? fileManager.removeItem(at: item)
+            }
+        }
+    }
+    #endif
+}
