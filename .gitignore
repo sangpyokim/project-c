@@ -1,0 +1,11 @@
+*.apkg
+.DS_Store
+.build/
+DerivedData/
+build/
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+xcuserdata/
+.swiftpm/
+*.xcresult
+.claude/settings.local.json
