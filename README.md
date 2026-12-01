@@ -40,6 +40,11 @@ xcodebuild -project Flashcards.xcodeproj -scheme Flashcards \
 | `-autoShowAnswer <초>` | 첫 카드에서 그 시간 뒤 정답 보기 |
 | `-debugActions "answer:3,undo"` | 버튼과 같은 동작을 차례로 실행하고 상태를 콘솔에 출력 |
 | `-showSettings YES` / `-showDeckOptions "<덱 이름>"` | 시트를 바로 연다 |
+| `-setDefaults "defaultNewCardsPerDay=9999;maximumInterval=21"` | 설정을 저장한다 (다음 실행에도 유지) |
+| `-setDeckNewLimit "ETS(DAY)=70"` / `-setDeckReviewLimit "<덱>=<수\|default>"` | 덱별 하루 한도를 저장한다 |
+| `-printSettings YES` | 현재 설정, 덱 한도, 오늘 공부 요약을 콘솔에 출력 |
+
+실기기에서는 `xcrun devicectl device process launch --console --device <기기> com.mark.projectc.flashcards -- <인자…>`로 넘긴다 (`--` 뒤에).
 
 ## 실기기 설치 (무료 Apple ID)
 

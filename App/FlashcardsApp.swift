@@ -97,9 +97,30 @@ struct FlashcardsApp: App {
     /// -expandAll YES          : 덱 트리를 모두 펼치기
     /// -showSettings YES       : 설정 시트 열기
     /// -showDeckOptions <덱 이름> : 덱 옵션 시트 열기
+    /// -setDefaults "defaultNewCardsPerDay=9999;maximumInterval=21" : 설정을 저장 (다음 실행에도 유지)
+    /// -setDeckNewLimit "ETS(DAY)=70;ETS(DAY)::03.만점=default" : 덱별 하루 새 카드 수 저장
+    /// -setDeckReviewLimit "<덱 이름>=<수|default>" : 덱별 하루 복습 수 저장
+    /// -printSettings YES      : 현재 설정·덱 한도·오늘 공부 요약을 콘솔에 출력
     @MainActor
     private func handleDebugLaunchArguments() {
         let defaults = UserDefaults.standard
+        var changed = false
+        if let spec = defaults.string(forKey: "setDefaults"), !spec.isEmpty {
+            changed = applySettings(spec) || changed
+        }
+        if let spec = defaults.string(forKey: "setDeckNewLimit"), !spec.isEmpty {
+            changed = applyDeckLimits(spec, review: false) || changed
+        }
+        if let spec = defaults.string(forKey: "setDeckReviewLimit"), !spec.isEmpty {
+            changed = applyDeckLimits(spec, review: true) || changed
+        }
+        if changed {
+            events.dataChanged()
+            Task { await NotificationScheduler.shared.reschedule(context: container.mainContext) }
+        }
+        if changed || defaults.bool(forKey: "printSettings") {
+            printSettings()
+        }
         if defaults.bool(forKey: "showSettings") {
             events.openSettingsRequest = true
         }
@@ -131,6 +152,74 @@ struct FlashcardsApp: App {
             if let deck = try? context.fetch(descriptor).first {
                 events.openDeckRequest = deck.id
             }
+        }
+    }
+
+    /// "키=값;키=값" 형식의 설정을 UserDefaults에 저장한다. 알 수 없는 키는 무시한다.
+    @MainActor
+    private func applySettings(_ spec: String) -> Bool {
+        let defaults = UserDefaults.standard
+        let intKeys = [SettingsKey.defaultNewPerDay, SettingsKey.defaultReviewsPerDay, SettingsKey.notificationMinutes]
+        let doubleKeys = [SettingsKey.desiredRetention, SettingsKey.maximumInterval]
+        let boolKeys = [SettingsKey.autoplaySound, SettingsKey.playInSilentMode]
+        var changed = false
+        for pair in spec.split(separator: ";") {
+            let parts = pair.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+            guard parts.count == 2 else { continue }
+            let (key, value) = (parts[0], parts[1])
+            if intKeys.contains(key), let number = Int(value) {
+                defaults.set(number, forKey: key)
+            } else if doubleKeys.contains(key), let number = Double(value) {
+                defaults.set(number, forKey: key)
+            } else if boolKeys.contains(key), let flag = Bool(value) {
+                defaults.set(flag, forKey: key)
+            } else {
+                print("SETTINGS_IGNORED \(key)=\(value)")
+                continue
+            }
+            print("SETTINGS_SET \(key)=\(value)")
+            changed = true
+        }
+        return changed
+    }
+
+    /// "덱 이름=수;덱 이름=default" 형식으로 덱별 하루 한도를 저장한다.
+    @MainActor
+    private func applyDeckLimits(_ spec: String, review: Bool) -> Bool {
+        let context = container.mainContext
+        var changed = false
+        for pair in spec.split(separator: ";") {
+            let parts = pair.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+            guard parts.count == 2 else { continue }
+            let name = parts[0]
+            let value: Int? = parts[1] == "default" ? nil : Int(parts[1])
+            guard parts[1] == "default" || value != nil else { continue }
+            guard let deck = try? context.fetch(FetchDescriptor<StudyDeck>(predicate: #Predicate { $0.name == name })).first else {
+                print("DECK_NOT_FOUND \(name)")
+                continue
+            }
+            if review { deck.reviewsPerDay = value } else { deck.newCardsPerDay = value }
+            print("DECK_SET \(name) \(review ? "reviewsPerDay" : "newCardsPerDay")=\(value.map(String.init) ?? "default")")
+            changed = true
+        }
+        try? context.save()
+        return changed
+    }
+
+    @MainActor
+    private func printSettings() {
+        let s = AppSettings.current
+        print("SETTINGS newPerDay=\(s.defaultNewPerDay) reviewsPerDay=\(s.defaultReviewsPerDay) retention=\(s.desiredRetention) maxInterval=\(s.maximumInterval) notification=\(s.notificationMinutes / 60):\(String(format: "%02d", s.notificationMinutes % 60)) autoplay=\(s.autoplaySound) silent=\(s.playInSilentMode)")
+        let context = container.mainContext
+        for deck in ((try? context.fetch(FetchDescriptor<StudyDeck>())) ?? []).sorted(by: { $0.name < $1.name })
+        where deck.newCardsPerDay != nil || deck.reviewsPerDay != nil {
+            print("DECK_LIMIT \(deck.name) new=\(deck.newCardsPerDay.map(String.init) ?? "default") review=\(deck.reviewsPerDay.map(String.init) ?? "default")")
+        }
+        if let snapshot = try? StudySnapshot.load(context: context) {
+            let summary = snapshot.overallSummary
+            print("SUMMARY status=\(summary.status) counts=\(StudySummaryText.counts(summary.current)) tomorrowReviews=\(summary.tomorrowReviewCount)")
+            let forecast = snapshot.forecast(days: 3).map { "복습 \($0.reviewCount) · 새 \($0.newCount)" }
+            print("FORECAST \(forecast.joined(separator: " | "))")
         }
     }
 
