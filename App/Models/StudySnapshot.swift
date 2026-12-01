@@ -58,6 +58,21 @@ struct StudySnapshot {
         StudyForecast.forecast(hierarchy: hierarchy, cards: cards, doneToday: doneToday, now: now, studyDay: studyDay, days: days)
     }
 
+    /// 덱 목록 상단 "오늘 공부" 요약 (최상위 덱 전체)
+    var overallSummary: StudySummary {
+        StudySummaryBuilder.overall(hierarchy: hierarchy, cards: cards, doneToday: doneToday, now: now, studyDay: studyDay)
+    }
+
+    /// 복습 화면의 대기·완료 상태에 보여줄 덱 하나의 요약
+    func summary(for deckId: Int64) -> StudySummary {
+        StudySummaryBuilder.deck(deckId, hierarchy: hierarchy, cards: cards, doneToday: doneToday, now: now, studyDay: studyDay)
+    }
+
+    /// 덱마다 총 카드 수 (하위 덱, 일시정지 카드 포함)
+    var cardTotals: [Int64: Int] {
+        DeckCardTotals.totals(hierarchy: hierarchy, cards: cards)
+    }
+
     /// 오늘 안에 다시 볼 학습 카드 중 가장 빠른 due (지금 이후)
     var nextLearningDueToday: Date? {
         let end = studyDay.end(of: now)

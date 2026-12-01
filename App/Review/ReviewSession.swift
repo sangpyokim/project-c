@@ -29,6 +29,8 @@ final class ReviewSession {
     private(set) var deckName = ""
     private(set) var phase: Phase = .loading
     private(set) var counts = DeckCounts()
+    /// 이 덱(하위 덱 포함)의 오늘 공부 요약. 대기·완료 화면에 보여준다.
+    private(set) var summary: StudySummary?
     /// 지금 카드가 어느 줄(새/학습/복습)에 속하는지
     private(set) var currentKind: CardState?
     private(set) var rendered: RenderedCard?
@@ -101,13 +103,15 @@ final class ReviewSession {
             let snapshot = try StudySnapshot.load(context: context, settings: settings)
             let queue = snapshot.queue(for: deckId)
             counts = queue.counts
+            summary = snapshot.summary(for: deckId)
 
             guard let nextId = queue.nextCardId else {
                 currentCard = nil
                 rendered = nil
                 currentKind = nil
-                if let later = queue.laterLearningDue {
-                    phase = .waiting(until: later.addingTimeInterval(-StudyQueueBuilder.learnAheadLimit))
+                // 덱 목록 요약과 같은 기준: 가장 빠른 학습 카드가 큐에 다시 나오는 시각
+                if let next = summary?.nextLearning {
+                    phase = .waiting(until: next.availableAt)
                 } else {
                     phase = .finished
                 }
@@ -254,6 +258,7 @@ final class ReviewSession {
             if let card = try context.fetch(FetchDescriptor<StudyCard>(predicate: #Predicate { $0.id == cardId })).first {
                 let snapshot = try StudySnapshot.load(context: context, settings: settings)
                 counts = snapshot.queue(for: deckId).counts
+                summary = snapshot.summary(for: deckId)
                 currentCard = card
                 currentKind = card.state == .relearning ? .learning : card.state
                 rendered = try render(card)

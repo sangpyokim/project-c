@@ -12,6 +12,8 @@ struct DeckRow: Identifiable, Equatable {
     let hasChildren: Bool
     let isExpanded: Bool
     let counts: DeckCounts
+    /// 하위 덱과 일시정지 카드를 포함한 총 카드 수
+    var totalCards: Int = 0
 }
 
 /// 덱 트리와 새 카드/학습/복습 개수를 계산한다.
@@ -20,6 +22,11 @@ struct DeckRow: Identifiable, Equatable {
 final class DeckListModel {
     private(set) var rows: [DeckRow] = []
     private(set) var totalDeckCount = 0
+    /// 덱 목록 상단 "오늘 공부" 요약
+    private(set) var summary: StudySummary?
+    /// 요약의 "오늘 공부 시작"에서 덱을 고를 때 쓰는 이름과 개수
+    private(set) var deckNames: [Int64: String] = [:]
+    private(set) var deckCounts: [Int64: DeckCounts] = [:]
     private(set) var lastError: String?
 
     func reload(context: ModelContext, now: Date = Date()) {
@@ -27,6 +34,8 @@ final class DeckListModel {
             let decks = try context.fetch(FetchDescriptor<StudyDeck>())
             let snapshot = try StudySnapshot.load(context: context, now: now)
             totalDeckCount = decks.count
+            let totals = snapshot.cardTotals
+            var countsById: [Int64: DeckCounts] = [:]
 
             // 이름으로 트리 구성 (Anki처럼 대소문자 무시 정렬)
             let byId = Dictionary(decks.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
@@ -41,6 +50,8 @@ final class DeckListModel {
             var result: [DeckRow] = []
             func visit(_ deck: StudyDeck, depth: Int) {
                 let kids = children[deck.id] ?? []
+                let counts = snapshot.queue(for: deck.id).counts
+                countsById[deck.id] = counts
                 result.append(DeckRow(
                     id: deck.id,
                     name: deck.shortName,
@@ -48,7 +59,8 @@ final class DeckListModel {
                     depth: depth,
                     hasChildren: !kids.isEmpty,
                     isExpanded: deck.isExpanded,
-                    counts: snapshot.queue(for: deck.id).counts
+                    counts: counts,
+                    totalCards: totals[deck.id] ?? 0
                 ))
                 if deck.isExpanded {
                     for child in kids { visit(child, depth: depth + 1) }
@@ -58,6 +70,12 @@ final class DeckListModel {
                 visit(root, depth: 0)
             }
             rows = result
+            summary = snapshot.overallSummary
+            deckNames = Dictionary(decks.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
+            for root in summary?.availableDeckIds ?? [] where countsById[root] == nil {
+                countsById[root] = snapshot.queue(for: root).counts
+            }
+            deckCounts = countsById
             lastError = nil
         } catch {
             lastError = "덱 목록을 읽지 못했습니다: \(error.localizedDescription)"

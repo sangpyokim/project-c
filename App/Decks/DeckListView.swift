@@ -96,6 +96,17 @@ struct DeckListView: View {
             }
         } else {
             List {
+                if let summary = model.summary {
+                    Section {
+                        TodaySummaryView(
+                            summary: summary,
+                            deckNames: model.deckNames,
+                            deckCounts: model.deckCounts,
+                            onStart: { deckId in path.append(deckId) }
+                        )
+                        .listRowSeparator(.hidden)
+                    }
+                }
                 Section {
                     ForEach(model.rows) { row in
                         deckRow(row)
@@ -113,6 +124,14 @@ struct DeckListView: View {
             }
             .listStyle(.plain)
             .refreshable { reload() }
+            // 대기 시간이 끝나거나 새벽 4시가 되면 요약과 숫자를 다시 계산한다.
+            .task(id: model.summary?.refreshAt) {
+                guard let refreshAt = model.summary?.refreshAt else { return }
+                let delay = refreshAt.timeIntervalSinceNow
+                if delay > 0 { try? await Task.sleep(for: .seconds(delay + 1)) }
+                guard !Task.isCancelled else { return }
+                reload()
+            }
         }
     }
 
@@ -135,9 +154,15 @@ struct DeckListView: View {
                 Color.clear.frame(width: 24, height: 32)
             }
 
-            Text(row.name)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(row.name)
+                    .lineLimit(1)
+                Text("\(row.totalCards)장")
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel("총 \(row.totalCards)장")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             DeckCountsView(counts: row.counts)
         }

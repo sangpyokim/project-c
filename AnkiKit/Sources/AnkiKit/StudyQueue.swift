@@ -168,8 +168,12 @@ public struct StudyQueue: Sendable, Equatable {
     public var newCards: [Int64]
     /// 20분 이내에 due가 되는 학습 카드. 다른 카드가 없을 때 앞당겨 보여준다.
     public var learnAhead: [Int64]
-    /// 그보다 나중(오늘 안)에 다시 볼 학습 카드 중 가장 빠른 due
-    public var laterLearningDue: Date?
+    /// 그보다 나중(오늘 학습일 안)에 다시 볼 학습 카드들의 due (오름차순).
+    /// 20분 이내 카드(learnAhead)와 겹치지 않는다.
+    public var laterLearningDues: [Date]
+
+    /// 그중 가장 빠른 due
+    public var laterLearningDue: Date? { laterLearningDues.first }
 
     public var counts: DeckCounts {
         DeckCounts(newCount: newCards.count, learningCount: learningDue.count + learnAhead.count, reviewCount: reviews.count)
@@ -222,7 +226,7 @@ public enum StudyQueueBuilder {
 
         var learningDue: [QueueCard] = []
         var learnAheadCards: [QueueCard] = []
-        var laterLearning: Date?
+        var laterLearning: [Date] = []
         var reviewCandidates: [QueueCard] = []
         var newCandidates: [QueueCard] = []
 
@@ -235,7 +239,7 @@ public enum StudyQueueBuilder {
                 } else if card.due <= learnAheadCutoff {
                     learnAheadCards.append(card)
                 } else if card.due < dayEnd {
-                    laterLearning = min(laterLearning ?? card.due, card.due)
+                    laterLearning.append(card.due)
                 }
             case .review:
                 if card.due < dayEnd { reviewCandidates.append(card) }
@@ -271,7 +275,7 @@ public enum StudyQueueBuilder {
             reviews: reviews,
             newCards: newCards,
             learnAhead: learnAheadCards.map(\.id),
-            laterLearningDue: laterLearning
+            laterLearningDues: laterLearning.sorted()
         )
     }
 }

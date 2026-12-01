@@ -42,6 +42,7 @@ struct ReviewView: View {
                 Button {
                     audio.stop()
                     session?.undo()
+                    events.dataChanged()
                 } label: {
                     Image(systemName: "arrow.uturn.backward")
                 }
@@ -78,8 +79,24 @@ struct ReviewView: View {
         #endif
         .onReceive(ticker) { date in
             now = date
-            if case .waiting(let until) = session?.phase, until <= date {
+        }
+        // 대기 시간이 끝나면 다음 카드를 불러온다.
+        .task(id: waitingUntil) {
+            guard let until = waitingUntil else { return }
+            let delay = until.timeIntervalSinceNow
+            if delay > 0 { try? await Task.sleep(for: .seconds(delay + 1)) }
+            guard !Task.isCancelled else { return }
+            now = Date()
+            session?.loadNext()
+        }
+        // 앱에 다시 돌아왔거나 데이터가 바뀌면 대기·완료 상태를 다시 계산한다.
+        .onChange(of: events.dataVersion) {
+            switch session?.phase {
+            case .waiting, .finished:
+                now = Date()
                 session?.loadNext()
+            default:
+                break
             }
         }
     }
@@ -151,6 +168,7 @@ struct ReviewView: View {
                         Button {
                             audio.stop()
                             session.answer(preview.rating)
+                            events.dataChanged()
                         } label: {
                             VStack(spacing: 2) {
                                 Text(preview.intervalText)
@@ -172,20 +190,34 @@ struct ReviewView: View {
         .background(.bar)
     }
 
+    private var waitingUntil: Date? {
+        if case .waiting(let until) = session?.phase { return until }
+        return nil
+    }
+
     private func waitingView(until: Date) -> some View {
         let minutes = max(1, Int(ceil(until.timeIntervalSince(now) / 60)))
         return ContentUnavailableView {
-            Label("\(minutes)분 후 다시", systemImage: "hourglass")
+            if let next = session?.summary?.nextLearning {
+                NextLearningLabel(next: next)
+            } else {
+                Label("\(minutes)분 후 다시", systemImage: "hourglass")
+            }
         } description: {
-            Text("지금은 볼 카드가 없습니다.\n학습 중인 카드를 \(minutes)분 뒤에 다시 보여드릴게요.")
+            Text("지금은 볼 카드가 없습니다. 약 \(minutes)분 뒤에 학습 중인 카드를 다시 보여드릴게요.")
         }
     }
 
     private func finishedView(_ session: ReviewSession) -> some View {
-        ContentUnavailableView {
-            Label("오늘 공부를 마쳤습니다", systemImage: "checkmark.circle")
+        var lines: [String] = []
+        if let summary = session.summary, let tomorrow = StudySummaryText.tomorrow(summary) {
+            lines.append(tomorrow)
+        }
+        lines.append(session.reviewedCount > 0 ? "이번에 \(session.reviewedCount)장을 공부했습니다." : "이 덱에는 지금 볼 카드가 없습니다.")
+        return ContentUnavailableView {
+            Label("오늘 공부 완료", systemImage: "checkmark.seal.fill")
         } description: {
-            Text(session.reviewedCount > 0 ? "이번에 \(session.reviewedCount)장을 공부했습니다." : "이 덱에는 지금 볼 카드가 없습니다.")
+            Text(lines.joined(separator: "\n"))
         }
     }
 
