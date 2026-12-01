@@ -67,13 +67,11 @@ struct FlashcardsApp: App {
     @MainActor
     private func rescheduleInBackground() {
         let application = UIApplication.shared
-        var taskId = UIBackgroundTaskIdentifier.invalid
-        taskId = application.beginBackgroundTask(withName: "reschedule-notifications") {
-            application.endBackgroundTask(taskId)
-        }
+        // 예약은 금방 끝나므로 만료 처리 없이 작업이 끝나면 바로 반납한다.
+        let taskId = application.beginBackgroundTask(withName: "reschedule-notifications", expirationHandler: nil)
         Task { @MainActor in
             await NotificationScheduler.shared.reschedule(context: container.mainContext)
-            application.endBackgroundTask(taskId)
+            if taskId != .invalid { application.endBackgroundTask(taskId) }
         }
     }
 
@@ -97,9 +95,21 @@ struct FlashcardsApp: App {
     /// -openDeck <덱 이름>     : 덱 공부 화면 바로 열기
     /// -resetData YES          : 저장소와 미디어를 지우고 시작
     /// -expandAll YES          : 덱 트리를 모두 펼치기
+    /// -showSettings YES       : 설정 시트 열기
+    /// -showDeckOptions <덱 이름> : 덱 옵션 시트 열기
     @MainActor
     private func handleDebugLaunchArguments() {
         let defaults = UserDefaults.standard
+        if defaults.bool(forKey: "showSettings") {
+            events.openSettingsRequest = true
+        }
+        if let deckName = defaults.string(forKey: "showDeckOptions"), !deckName.isEmpty {
+            let context = container.mainContext
+            let descriptor = FetchDescriptor<StudyDeck>(predicate: #Predicate { $0.name == deckName })
+            if let deck = try? context.fetch(descriptor).first {
+                events.openDeckOptionsRequest = deck.id
+            }
+        }
         if defaults.bool(forKey: "expandAll") {
             let context = container.mainContext
             for deck in (try? context.fetch(FetchDescriptor<StudyDeck>())) ?? [] {

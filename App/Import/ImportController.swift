@@ -63,7 +63,13 @@ final class ImportController {
         let logger = logger
         let fileName = url.lastPathComponent
 
+        let reportProgress: @Sendable (ImportProgress) -> Void = { [weak self] update in
+            let target = self
+            Task { @MainActor in target?.applyProgress(update) }
+        }
+
         Task.detached(priority: .userInitiated) { [weak self] in
+            let target = self
             let actor = ImportActor(modelContainer: container)
             do {
                 let summary = try await actor.run(
@@ -71,29 +77,32 @@ final class ImportController {
                     workDirectory: workDirectory,
                     mediaDirectory: mediaDirectory,
                     desiredRetention: settings.desiredRetention,
-                    maximumInterval: settings.maximumInterval
-                ) { update in
-                    Task { @MainActor [weak self] in
-                        guard let self, self.phase == .running else { return }
-                        self.progress = update.fraction
-                        self.message = update.message
-                    }
-                }
+                    maximumInterval: settings.maximumInterval,
+                    progress: reportProgress
+                )
                 try? FileManager.default.removeItem(at: copy)
                 logger.notice("IMPORT_DONE file=\(fileName, privacy: .public) seconds=\(summary.duration, format: .fixed(precision: 2)) decks=\(summary.deckCount) notes=\(summary.noteCount) inserted=\(summary.insertedCards) kept=\(summary.keptCards) media=\(summary.mediaCount)")
                 print(String(format: "IMPORT_DONE %@ %.2fs decks=%d notes=%d inserted=%d kept=%d media=%d",
                              fileName, summary.duration, summary.deckCount, summary.noteCount,
                              summary.insertedCards, summary.keptCards, summary.mediaCount))
-                await MainActor.run { [weak self] in
-                    self?.phase = .finished(summary)
-                    self?.progress = 1
-                    self?.onFinished?()
-                }
+                await target?.finish(summary)
             } catch {
                 try? FileManager.default.removeItem(at: copy)
-                await MainActor.run { [weak self] in self?.fail(error) }
+                await target?.fail(error)
             }
         }
+    }
+
+    private func applyProgress(_ update: ImportProgress) {
+        guard phase == .running else { return }
+        progress = update.fraction
+        message = update.message
+    }
+
+    private func finish(_ summary: ImportSummary) {
+        phase = .finished(summary)
+        progress = 1
+        onFinished?()
     }
 
     func dismissResult() {

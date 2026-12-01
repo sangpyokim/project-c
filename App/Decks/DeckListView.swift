@@ -61,6 +61,19 @@ struct DeckListView: View {
         .onAppear(perform: reload)
         .onChange(of: events.dataVersion) { reload() }
         .onChange(of: path) { if path.isEmpty { reload() } }
+        .onChange(of: events.openSettingsRequest) {
+            if events.openSettingsRequest {
+                showingSettings = true
+                events.openSettingsRequest = false
+            }
+        }
+        .onChange(of: events.openDeckOptionsRequest) {
+            if let deckId = events.openDeckOptionsRequest {
+                optionsDeck = model.rows.first { $0.id == deckId }
+                    ?? DeckRow(id: deckId, name: "", fullName: "", depth: 0, hasChildren: false, isExpanded: false, counts: DeckCounts())
+                events.openDeckOptionsRequest = nil
+            }
+        }
         .onChange(of: events.openDeckRequest) {
             if let deckId = events.openDeckRequest {
                 path = [deckId]

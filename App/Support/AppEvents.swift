@@ -9,6 +9,9 @@ final class AppEvents {
     var dataVersion = 0
     /// 덱 화면을 바로 열어 달라는 요청 (디버그 실행 인자용)
     var openDeckRequest: Int64?
+    /// 설정/덱 옵션 시트를 바로 열어 달라는 요청 (디버그 실행 인자용)
+    var openSettingsRequest = false
+    var openDeckOptionsRequest: Int64?
 
     /// 공부를 마칠 때마다 올린다 (알림 재예약)
     var studySessionVersion = 0
