@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 import ZIPFoundation
 
 public enum ApkgError: Error, LocalizedError, Equatable {
@@ -8,6 +9,8 @@ public enum ApkgError: Error, LocalizedError, Equatable {
     case invalidMediaList(String)
     case database(String)
     case unsupportedLayout(String)
+    /// 미디어 파일이 깨져 있음 (압축 해제 실패, 크기/SHA-1 불일치)
+    case corruptMedia(name: String, detail: String)
 
     public var errorDescription: String? {
         switch self {
@@ -23,6 +26,8 @@ public enum ApkgError: Error, LocalizedError, Equatable {
             return "컬렉션 DB를 읽지 못했습니다: \(detail)"
         case .unsupportedLayout(let detail):
             return "지원하지 않는 컬렉션 구조입니다: \(detail)"
+        case .corruptMedia(let name, let detail):
+            return "미디어 파일 '\(name)'이(가) 손상돼 있어 가져오기를 중단했습니다. 기존 파일은 그대로입니다. (\(detail))"
         }
     }
 }
@@ -31,6 +36,17 @@ public enum ApkgError: Error, LocalizedError, Equatable {
 public struct ApkgMediaFile: Sendable, Equatable {
     public var zipEntryName: String
     public var name: String
+    /// 신형 media 목록에 적힌 원본 크기 (구형은 nil)
+    public var expectedSize: Int?
+    /// 신형 media 목록에 적힌 SHA-1 (구형은 nil)
+    public var sha1: Data?
+
+    public init(zipEntryName: String, name: String, expectedSize: Int? = nil, sha1: Data? = nil) {
+        self.zipEntryName = zipEntryName
+        self.name = name
+        self.expectedSize = expectedSize
+        self.sha1 = sha1
+    }
 }
 
 /// 압축을 푼 apkg.
@@ -45,30 +61,61 @@ public struct ApkgPackage: Sendable {
     public let mediaIsCompressed: Bool
 
     /// 미디어 파일을 원래 이름으로 `destination`에 저장한다. 같은 이름이 있으면 덮어쓴다.
+    ///
+    /// 1. 모든 파일을 압축을 푼 폴더 안의 임시 폴더에 풀고, 신형이면 크기와 SHA-1을 검증한다.
+    /// 2. 하나라도 실패하면 `ApkgError.corruptMedia`를 던지고 `destination`은 건드리지 않는다.
+    /// 3. 모두 통과한 뒤에만 기존 파일을 바꾼다.
     /// - Returns: 실제로 저장한 파일 수
     @discardableResult
     public func extractMedia(to destination: URL, progress: ((_ done: Int, _ total: Int) -> Void)? = nil) throws -> Int {
         let fileManager = FileManager.default
-        try fileManager.createDirectory(at: destination, withIntermediateDirectories: true)
-        var saved = 0
+        let staging = directory.appendingPathComponent("_media_staging_\(UUID().uuidString)", isDirectory: true)
+        try fileManager.createDirectory(at: staging, withIntermediateDirectories: true)
+        defer { try? fileManager.removeItem(at: staging) }
+
+        // 1. 임시 폴더에 풀고 검증
+        var staged: [(file: URL, name: String)] = []
         for (index, file) in media.enumerated() {
+            defer { progress?(index + 1, media.count) }
             let source = directory.appendingPathComponent(file.zipEntryName)
             let safeName = (file.name as NSString).lastPathComponent
-            if fileManager.fileExists(atPath: source.path), !safeName.isEmpty, safeName != ".", safeName != ".." {
-                let target = destination.appendingPathComponent(safeName)
-                if mediaIsCompressed {
-                    try Zstd.decompressFile(at: source, to: target)
-                } else {
-                    if fileManager.fileExists(atPath: target.path) {
-                        try fileManager.removeItem(at: target)
-                    }
-                    try fileManager.copyItem(at: source, to: target)
-                }
-                saved += 1
+            guard fileManager.fileExists(atPath: source.path), !safeName.isEmpty, safeName != ".", safeName != ".." else {
+                continue
             }
-            progress?(index + 1, media.count)
+            let stagedFile = staging.appendingPathComponent(String(index))
+            do {
+                if mediaIsCompressed {
+                    try Zstd.decompressFile(at: source, to: stagedFile)
+                } else {
+                    try fileManager.copyItem(at: source, to: stagedFile)
+                }
+                try Self.verify(stagedFile, against: file)
+            } catch let error as ApkgError {
+                throw error
+            } catch {
+                throw ApkgError.corruptMedia(name: safeName, detail: error.localizedDescription)
+            }
+            staged.append((stagedFile, safeName))
         }
-        return saved
+
+        // 2. 모두 통과했으니 기존 파일과 바꾼다.
+        try fileManager.createDirectory(at: destination, withIntermediateDirectories: true)
+        for item in staged {
+            try FileReplacement.move(item.file, over: destination.appendingPathComponent(item.name))
+        }
+        return staged.count
+    }
+
+    /// 목록에 적힌 크기/SHA-1과 비교한다 (구형 apkg에는 없어서 건너뛴다).
+    static func verify(_ file: URL, against entry: ApkgMediaFile) throws {
+        guard entry.expectedSize != nil || entry.sha1 != nil else { return }
+        let data = try Data(contentsOf: file, options: .alwaysMapped)
+        if let expected = entry.expectedSize, expected != data.count {
+            throw ApkgError.corruptMedia(name: entry.name, detail: "크기가 다릅니다: 목록 \(expected)바이트, 실제 \(data.count)바이트")
+        }
+        if let expected = entry.sha1, Data(Insecure.SHA1.hash(data: data)) != expected {
+            throw ApkgError.corruptMedia(name: entry.name, detail: "SHA-1이 목록과 다릅니다")
+        }
     }
 }
 
@@ -161,8 +208,14 @@ public enum ApkgReader {
                 let data = try Zstd.decompress(raw)
                 let entries = try ProtoMessage(data).repeatedBytes(1)
                 return try entries.enumerated().map { index, entry in
-                    let name = try ProtoMessage(entry).string(1) ?? ""
-                    return ApkgMediaFile(zipEntryName: String(index), name: name)
+                    let message = try ProtoMessage(entry)
+                    let sha1 = message.bytes(3)
+                    return ApkgMediaFile(
+                        zipEntryName: String(index),
+                        name: message.string(1) ?? "",
+                        expectedSize: message.varint(2).map { Int($0) },
+                        sha1: sha1?.count == 20 ? sha1 : nil
+                    )
                 }
             } catch {
                 throw ApkgError.invalidMediaList(error.localizedDescription)

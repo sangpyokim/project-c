@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 import SQLite3
 import ZIPFoundation
 @testable import AnkiKit
@@ -197,6 +198,19 @@ enum TestApkg {
         var omitZstdContentSize = true
         /// DB를 WAL 모드로 저장
         var walMode = true
+        /// 일부러 망가뜨릴 미디어 (Fixture.media 인덱스 → 망가뜨리는 방식)
+        var corruptMedia: [Int: MediaCorruption] = [:]
+    }
+
+    enum MediaCorruption {
+        /// zstd 프레임을 중간에서 자른다 (압축 해제 실패)
+        case truncated
+        /// 압축은 정상이지만 내용이 목록의 SHA-1/크기와 다르다
+        case wrongContent
+    }
+
+    static func sha1(_ data: Data) -> Data {
+        Data(Insecure.SHA1.hash(data: data))
     }
 
     static func temporaryDirectory() throws -> URL {
@@ -230,7 +244,7 @@ enum TestApkg {
                 let entry = ProtoWriter.message { e in
                     e.field(1, string: item.name)
                     e.field(2, varint: UInt64(item.content.count))
-                    e.field(3, bytes: Data(repeating: 0xAB, count: 20))
+                    e.field(3, bytes: sha1(item.content))
                 }
                 writer.field(1, bytes: entry)
             }
@@ -238,8 +252,16 @@ enum TestApkg {
         try Zstd.compress(mediaList, includeContentSize: !options.omitZstdContentSize)
             .write(to: staging.appendingPathComponent("media"))
         for (index, item) in Fixture.media.enumerated() {
-            try Zstd.compress(item.content, includeContentSize: !options.omitZstdContentSize)
-                .write(to: staging.appendingPathComponent(String(index)))
+            var compressed = try Zstd.compress(item.content, includeContentSize: !options.omitZstdContentSize)
+            switch options.corruptMedia[index] {
+            case .truncated:
+                compressed = compressed.prefix(compressed.count / 2)
+            case .wrongContent:
+                compressed = try Zstd.compress(Data("가짜 \(item.name)".utf8), includeContentSize: !options.omitZstdContentSize)
+            case nil:
+                break
+            }
+            try compressed.write(to: staging.appendingPathComponent(String(index)))
         }
 
         return try zip(staging, to: work.appendingPathComponent("latest.apkg"))

@@ -64,18 +64,24 @@ public enum Zstd {
     }
 
     /// 파일을 풀어 다른 파일로 쓴다. 대상이 있으면 덮어쓴다.
+    /// 같은 폴더의 임시 파일에 다 푼 뒤에 대상과 바꾸므로, 실패해도 기존 대상 파일은 그대로다.
     public static func decompressFile(at source: URL, to destination: URL) throws {
         let input = try Data(contentsOf: source, options: .alwaysMapped)
         let fileManager = FileManager.default
-        if fileManager.fileExists(atPath: destination.path) {
-            try fileManager.removeItem(at: destination)
+        let partial = destination.deletingLastPathComponent()
+            .appendingPathComponent(".\(destination.lastPathComponent).\(UUID().uuidString).partial")
+        guard fileManager.createFile(atPath: partial.path, contents: nil) else {
+            throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: partial.path])
         }
-        guard fileManager.createFile(atPath: destination.path, contents: nil) else {
-            throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: destination.path])
+        do {
+            let handle = try FileHandle(forWritingTo: partial)
+            defer { try? handle.close() }
+            try decompress(input) { chunk in try handle.write(contentsOf: chunk) }
+        } catch {
+            try? fileManager.removeItem(at: partial)
+            throw error
         }
-        let handle = try FileHandle(forWritingTo: destination)
-        defer { try? handle.close() }
-        try decompress(input) { chunk in try handle.write(contentsOf: chunk) }
+        try FileReplacement.move(partial, over: destination)
     }
 
     /// 테스트용 압축. `includeContentSize`가 false면 프레임 헤더에 원본 크기를 적지 않는다.
@@ -113,5 +119,17 @@ public enum Zstd {
     private static func errorName(_ code: Int) -> String {
         guard let name = ZSTD_getErrorName(code) else { return "알 수 없는 오류" }
         return String(cString: name)
+    }
+}
+
+enum FileReplacement {
+    /// `source`를 `destination` 자리로 옮긴다. 대상이 있으면 원자적으로 바꾼다.
+    static func move(_ source: URL, over destination: URL) throws {
+        let fileManager = FileManager.default
+        if fileManager.fileExists(atPath: destination.path) {
+            _ = try fileManager.replaceItemAt(destination, withItemAt: source)
+        } else {
+            try fileManager.moveItem(at: source, to: destination)
+        }
     }
 }

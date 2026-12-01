@@ -44,8 +44,6 @@ final class ReviewSession {
     private let fsrs: FSRS
     private let studyDay = StudyDay.app
     private var currentCard: StudyCard?
-    private var previewResult: IPreview?
-    private var previewTime = Date()
     private var notetypeCache: [Int64: AnkiNotetype] = [:]
     private var deckNames: [Int64: String] = [:]
     private var undoStack: [UndoEntry] = []
@@ -125,7 +123,6 @@ final class ReviewSession {
             currentKind = card.state == .relearning ? .learning : card.state
             rendered = try render(card)
             previews = []
-            previewResult = nil
             phase = .question
             rebuildHTML()
         } catch {
@@ -177,12 +174,10 @@ final class ReviewSession {
         guard phase == .question, let card = currentCard else { return }
         let now = Date()
         do {
-            let preview = try fsrs.repeat(card: card.fsrsCard, now: now)
-            previewResult = preview
-            previewTime = now
+            // 표시용 미리보기. 저장할 때는 버튼을 누른 시각으로 다시 계산한다.
+            let intervals = try ReviewScheduling.previewIntervals(card: card.fsrsCard, at: now, fsrs: fsrs)
             previews = [Rating.again, .hard, .good, .easy].map { rating in
-                let due = preview[rating]?.card.due ?? now
-                return ButtonPreview(rating: rating, intervalText: IntervalFormatter.string(seconds: due.timeIntervalSince(now)))
+                ButtonPreview(rating: rating, intervalText: IntervalFormatter.string(seconds: intervals[rating] ?? 0))
             }
         } catch {
             previews = []
@@ -195,13 +190,9 @@ final class ReviewSession {
     func answer(_ rating: Rating) {
         guard phase == .answer, let card = currentCard else { return }
         do {
-            // 미리보기와 같은 시각의 결과를 써서, 버튼에 보인 간격이 그대로 적용되게 한다.
-            let item: RecordLogItem
-            if let previewed = previewResult?[rating] {
-                item = previewed
-            } else {
-                item = try fsrs.next(card: card.fsrsCard, now: Date(), grade: rating)
-            }
+            // 정답을 연 시각이 아니라 버튼을 누른 시각을 기준으로 일정을 잡는다.
+            let answeredAt = Date()
+            let item = try ReviewScheduling.answer(card: card.fsrsCard, rating: rating, answeredAt: answeredAt, fsrs: fsrs)
 
             let before = card.schedule
             let entry = UndoEntry(
@@ -213,7 +204,7 @@ final class ReviewSession {
                 id: entry.recordId,
                 cardId: card.id,
                 deckId: card.deckId,
-                reviewedAt: Date(),
+                reviewedAt: answeredAt,
                 rating: rating.rawValue,
                 stateBefore: before.state,
                 stability: item.card.stability,
@@ -267,7 +258,6 @@ final class ReviewSession {
                 currentKind = card.state == .relearning ? .learning : card.state
                 rendered = try render(card)
                 previews = []
-                previewResult = nil
                 phase = .question
                 rebuildHTML()
             } else {
