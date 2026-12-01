@@ -27,7 +27,9 @@ struct StudySnapshot {
         let recordDescriptor = FetchDescriptor<ReviewRecord>(predicate: #Predicate { record in
             record.reviewedAt >= dayStart && record.rating > 0
         })
-        let done = try context.fetch(recordDescriptor).map { DoneReview(deckId: $0.deckId, stateBefore: $0.stateBefore) }
+        let done = try context.fetch(recordDescriptor).map {
+            DoneReview(deckId: $0.deckId, stateBefore: $0.stateBefore, cardId: $0.cardId)
+        }
 
         return StudySnapshot(
             hierarchy: DeckHierarchy(decks: queueDecks),
@@ -68,9 +70,19 @@ struct StudySnapshot {
         StudySummaryBuilder.deck(deckId, hierarchy: hierarchy, cards: cards, doneToday: doneToday, now: now, studyDay: studyDay)
     }
 
-    /// 덱마다 총 카드 수 (하위 덱, 일시정지 카드 포함)
-    var cardTotals: [Int64: Int] {
-        DeckCardTotals.totals(hierarchy: hierarchy, cards: cards)
+    /// 덱마다 진도: 한 번이라도 공부한 카드 / 총 카드 (하위 덱, 일시정지 카드 포함)
+    var deckProgress: [Int64: StudyProgress] {
+        StudyProgress.perDeck(hierarchy: hierarchy, cards: cards)
+    }
+
+    /// 전체 진도
+    var overallProgress: StudyProgress {
+        StudyProgress.overall(cards: cards)
+    }
+
+    /// 오늘(새벽 4시 이후) 공부량
+    var todayStats: TodayStudyStats {
+        TodayStudyStats.from(doneToday)
     }
 
     /// 오늘 안에 다시 볼 학습 카드 중 가장 빠른 due (지금 이후)

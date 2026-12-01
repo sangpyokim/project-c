@@ -218,6 +218,7 @@ struct FlashcardsApp: App {
         if let snapshot = try? StudySnapshot.load(context: context) {
             let summary = snapshot.overallSummary
             print("SUMMARY status=\(summary.status) counts=\(StudySummaryText.counts(summary.current)) tomorrowReviews=\(summary.tomorrowReviewCount)")
+            print("PROGRESS \(StudyProgressText.today(snapshot.todayStats)) (\(StudyProgressText.todayBreakdown(snapshot.todayStats))) · 전체 진도 \(StudyProgressText.overall(snapshot.overallProgress))")
             let forecast = snapshot.forecast(days: 3).map { "복습 \($0.reviewCount) · 새 \($0.newCount)" }
             print("FORECAST \(forecast.joined(separator: " | "))")
         }

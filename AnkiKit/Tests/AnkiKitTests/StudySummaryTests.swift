@@ -221,19 +221,4 @@ final class StudySummaryTests: XCTestCase {
         XCTAssertEqual(StudySummaryText.time(at(2, 12, 30), calendar: calendar), "오후 12시 30분")
         XCTAssertEqual(StudySummaryText.time(at(2, 9, 0), calendar: calendar), "오전 9시")
     }
-
-    // MARK: 덱 총 카드 수
-
-    func test_덱_총_카드_수는_하위_덱과_일시정지_카드를_포함한다() {
-        let now = at(2, 20)
-        let cards = news(day1, 3, from: 100, now: now)
-            + [QueueCard(id: 1, deckId: day2, state: .review, due: now, isSuspended: true),
-               QueueCard(id: 2, deckId: other, state: .new, due: now)]
-        let totals = DeckCardTotals.totals(hierarchy: hierarchy(), cards: cards)
-        XCTAssertEqual(totals[day1], 3)
-        XCTAssertEqual(totals[day2], 1)
-        XCTAssertEqual(totals[core], 4)
-        XCTAssertEqual(totals[ets], 4)
-        XCTAssertEqual(totals[other], 1)
-    }
 }

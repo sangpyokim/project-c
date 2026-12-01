@@ -6,6 +6,8 @@ struct TodaySummaryView: View {
     let summary: StudySummary
     let deckNames: [Int64: String]
     let deckCounts: [Int64: DeckCounts]
+    let todayStats: TodayStudyStats
+    let progress: StudyProgress
     var onStart: (Int64) -> Void
 
     @State private var choosingDeck = false
@@ -41,6 +43,11 @@ struct TodaySummaryView: View {
             case .noDecks:
                 Text("가져온 덱이 없습니다. .apkg 파일을 가져오세요.")
                     .foregroundStyle(.secondary)
+            }
+
+            if summary.status != .noDecks {
+                Divider()
+                StudyProgressSection(stats: todayStats, progress: progress)
             }
         }
         .padding(.vertical, 6)
@@ -100,6 +107,42 @@ struct DoneLabel: View {
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("summaryTomorrow")
             }
+        }
+    }
+}
+
+/// 오늘 공부량과 전체 진도
+struct StudyProgressSection: View {
+    let stats: TodayStudyStats
+    let progress: StudyProgress
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(StudyProgressText.today(stats))
+                    .font(.subheadline.weight(.semibold))
+                Spacer()
+                Text(StudyProgressText.todayBreakdown(stats))
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("todayStudied")
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("전체 진도")
+                        .font(.subheadline)
+                    Spacer()
+                    Text(StudyProgressText.overall(progress))
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+                ProgressView(value: progress.fraction)
+                    .tint(DeckCountColors.review)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("overallProgress")
         }
     }
 }

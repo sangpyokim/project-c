@@ -12,8 +12,8 @@ struct DeckRow: Identifiable, Equatable {
     let hasChildren: Bool
     let isExpanded: Bool
     let counts: DeckCounts
-    /// 하위 덱과 일시정지 카드를 포함한 총 카드 수
-    var totalCards: Int = 0
+    /// 한 번이라도 공부한 카드 / 총 카드 (하위 덱, 일시정지 카드 포함)
+    var progress = StudyProgress(studied: 0, total: 0)
 }
 
 /// 덱 트리와 새 카드/학습/복습 개수를 계산한다.
@@ -27,6 +27,9 @@ final class DeckListModel {
     /// 요약의 "오늘 공부 시작"에서 덱을 고를 때 쓰는 이름과 개수
     private(set) var deckNames: [Int64: String] = [:]
     private(set) var deckCounts: [Int64: DeckCounts] = [:]
+    /// 오늘 공부량과 전체 진도
+    private(set) var todayStats = TodayStudyStats(cards: 0, newCards: 0, reviews: 0)
+    private(set) var overallProgress = StudyProgress(studied: 0, total: 0)
     private(set) var lastError: String?
 
     func reload(context: ModelContext, now: Date = Date()) {
@@ -34,7 +37,7 @@ final class DeckListModel {
             let decks = try context.fetch(FetchDescriptor<StudyDeck>())
             let snapshot = try StudySnapshot.load(context: context, now: now)
             totalDeckCount = decks.count
-            let totals = snapshot.cardTotals
+            let progress = snapshot.deckProgress
             var countsById: [Int64: DeckCounts] = [:]
 
             // 이름으로 트리 구성 (Anki처럼 대소문자 무시 정렬)
@@ -60,7 +63,7 @@ final class DeckListModel {
                     hasChildren: !kids.isEmpty,
                     isExpanded: deck.isExpanded,
                     counts: counts,
-                    totalCards: totals[deck.id] ?? 0
+                    progress: progress[deck.id] ?? StudyProgress(studied: 0, total: 0)
                 ))
                 if deck.isExpanded {
                     for child in kids { visit(child, depth: depth + 1) }
@@ -71,6 +74,8 @@ final class DeckListModel {
             }
             rows = result
             summary = snapshot.overallSummary
+            todayStats = snapshot.todayStats
+            overallProgress = snapshot.overallProgress
             deckNames = Dictionary(decks.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
             for root in summary?.availableDeckIds ?? [] where countsById[root] == nil {
                 countsById[root] = snapshot.queue(for: root).counts

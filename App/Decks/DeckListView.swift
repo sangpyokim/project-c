@@ -102,6 +102,8 @@ struct DeckListView: View {
                             summary: summary,
                             deckNames: model.deckNames,
                             deckCounts: model.deckCounts,
+                            todayStats: model.todayStats,
+                            progress: model.overallProgress,
                             onStart: { deckId in path.append(deckId) }
                         )
                         .listRowSeparator(.hidden)
@@ -157,10 +159,10 @@ struct DeckListView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(row.name)
                     .lineLimit(1)
-                Text("\(row.totalCards)장")
+                Text(StudyProgressText.deck(row.progress))
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(.secondary)
-                    .accessibilityLabel("총 \(row.totalCards)장")
+                    .accessibilityLabel("총 \(row.progress.total)장 중 \(row.progress.studied)장 공부")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -259,7 +261,10 @@ struct DeckCountsView: View {
     }
 
     private func number(_ value: Int, _ color: Color) -> some View {
-        Text("\(value)")
+        // 칸 너비를 지키려고 1,000 이상은 "999+"로 줄인다.
+        Text(value > 999 ? "999+" : "\(value)")
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
             .foregroundStyle(value > 0 ? color : Color.secondary.opacity(0.5))
             .frame(width: 40, alignment: .trailing)
     }

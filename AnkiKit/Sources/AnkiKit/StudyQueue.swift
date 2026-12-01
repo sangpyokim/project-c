@@ -72,10 +72,13 @@ public struct QueueCard: Sendable, Equatable {
 public struct DoneReview: Sendable, Equatable {
     public var deckId: Int64
     public var stateBefore: CardState
+    /// 오늘 공부량을 카드 단위로 셀 때 쓴다 (없으면 기록 단위로 센다)
+    public var cardId: Int64?
 
-    public init(deckId: Int64, stateBefore: CardState) {
+    public init(deckId: Int64, stateBefore: CardState, cardId: Int64? = nil) {
         self.deckId = deckId
         self.stateBefore = stateBefore
+        self.cardId = cardId
     }
 }
 

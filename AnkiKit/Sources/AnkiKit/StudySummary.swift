@@ -153,21 +153,3 @@ public enum StudySummaryText {
         return minute == 0 ? "\(period) \(hour12)시" : "\(period) \(hour12)시 \(minute)분"
     }
 }
-
-/// 덱마다 총 카드 수 (하위 덱과 일시정지 카드 포함)
-public enum DeckCardTotals {
-    public static func totals(hierarchy: DeckHierarchy, cards: [QueueCard]) -> [Int64: Int] {
-        var own: [Int64: Int] = [:]
-        for card in cards { own[card.deckId, default: 0] += 1 }
-        var totals: [Int64: Int] = [:]
-        for deckId in hierarchy.decks.keys { totals[deckId] = 0 }
-        for (deckId, count) in own where hierarchy.decks[deckId] != nil {
-            var current: Int64? = deckId
-            while let id = current {
-                totals[id, default: 0] += count
-                current = hierarchy.parent[id]
-            }
-        }
-        return totals
-    }
-}
