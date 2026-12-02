@@ -281,6 +281,27 @@ public enum StudyQueueBuilder {
             laterLearningDues: laterLearning.sorted()
         )
     }
+
+    /// 여러 덱의 큐를 한꺼번에 계산한다(덱 목록용). `build`를 덱마다 부른 것과 결과가 같다.
+    /// 카드를 덱별로 한 번만 나눠 두고 덱마다 그 덱(하위 덱 포함) 카드만 넘긴다.
+    /// 덱마다 카드 전체를 훑으면 덱 92개 × 카드 3155장이라 구형 iPhone에서 느리다.
+    public static func buildAll(
+        roots: [Int64],
+        hierarchy: DeckHierarchy,
+        cards: [QueueCard],
+        doneToday: [DoneReview],
+        now: Date,
+        dayEnd: Date
+    ) -> [Int64: StudyQueue] {
+        let byDeck = Dictionary(grouping: cards, by: \.deckId)
+        var result: [Int64: StudyQueue] = [:]
+        for root in roots where result[root] == nil {
+            let subtree = hierarchy.subtree(of: root)
+            let subset = subtree.count == 1 ? (byDeck[root] ?? []) : subtree.flatMap { byDeck[$0] ?? [] }
+            result[root] = build(root: root, hierarchy: hierarchy, cards: subset, doneToday: doneToday, now: now, dayEnd: dayEnd)
+        }
+        return result
+    }
 }
 
 /// 알림용: 앞으로 며칠 동안 날마다 볼 카드 수.

@@ -105,8 +105,12 @@ final class NotificationScheduler {
 
     /// 앱 안에서는 지금 볼 수 있는 카드 수로 배지를 맞춘다.
     func updateBadge(context: ModelContext) async {
-        guard let snapshot = try? StudySnapshot.load(context: context) else { return }
-        await updateBadge(count: snapshot.dueNowCount)
+        let count: Int? = Perf.measure("badge.count") {
+            guard let snapshot = try? StudySnapshot.load(context: context) else { return nil }
+            return snapshot.dueNowCount
+        }
+        guard let count else { return }
+        await updateBadge(count: count)
     }
 
     private func updateBadge(count: Int) async {

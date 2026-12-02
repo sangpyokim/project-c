@@ -6,6 +6,11 @@ import FSRS
 import os
 
 /// 덱 하나(하위 덱 포함)의 복습 세션.
+///
+/// 카드를 넘길 때 할 일을 최소로 줄인다.
+/// - 큐는 메모리의 스냅샷(`StudySnapshot` + `QueueCardCache`)으로 계산하고, 답한 카드만 고친다.
+/// - 다음에 볼 카드는 지금 카드가 화면에 뜬 뒤에 미리 렌더링해 둔다(`cardDidAppear`).
+/// - 저장, 정답 버튼 간격 계산도 카드가 화면에 뜬 뒤로 미룬다.
 @MainActor
 @Observable
 final class ReviewSession {
@@ -37,21 +42,29 @@ final class ReviewSession {
     private(set) var previews: [ButtonPreview] = []
     private(set) var reviewedCount = 0
     private(set) var canUndo = false
-    /// 웹뷰를 다시 로드하게 하는 값
-    private(set) var pageID = UUID().uuidString
-    private(set) var html = ""
+    /// 웹뷰에 보여줄 내용. `pageID`는 보여줄 때마다 바뀐다.
+    private(set) var page = CardPage(body: "", css: "", bodyClass: "card", scrollToAnswer: false)
+    private(set) var pageID = 0
 
-    private let context: ModelContext
-    private let settings: AppSettings
-    private let fsrs: FSRS
-    private let studyDay = StudyDay.app
-    private var currentCard: StudyCard?
-    private var notetypeCache: [Int64: AnkiNotetype] = [:]
-    private var deckNames: [Int64: String] = [:]
-    private var undoStack: [UndoEntry] = []
-    private var lastRecordId: Int64 = 0
-    private var nightMode = false
-    private let logger = Logger(subsystem: "com.mark.projectc.flashcards", category: "review")
+    @ObservationIgnored private let context: ModelContext
+    @ObservationIgnored private let settings: AppSettings
+    @ObservationIgnored private let fsrs: FSRS
+    @ObservationIgnored private let studyDay = StudyDay.app
+    @ObservationIgnored private var snapshot: StudySnapshot?
+    @ObservationIgnored private var currentCard: StudyCard?
+    /// 지금 카드 다음에 나올 것 같은 카드 (지금 카드가 화면에 뜬 뒤 미리 렌더링한다)
+    @ObservationIgnored private var upcomingId: Int64?
+    @ObservationIgnored private var prefetched: PreparedCard?
+    /// 앞면이 뜬 뒤 미리 계산한 정답 버튼 간격
+    @ObservationIgnored private var readyPreviews: (at: Date, items: [ButtonPreview])?
+    /// 답한 내용을 아직 디스크에 저장하지 않았음 (다음 카드가 화면에 뜬 뒤 저장한다)
+    @ObservationIgnored private var needsSave = false
+    @ObservationIgnored private var notetypeCache: [Int64: AnkiNotetype] = [:]
+    @ObservationIgnored private var deckNames: [Int64: String] = [:]
+    @ObservationIgnored private var undoStack: [UndoEntry] = []
+    @ObservationIgnored private var lastRecordId: Int64 = 0
+    @ObservationIgnored private var nightMode = false
+    @ObservationIgnored private let logger = Logger(subsystem: "com.mark.projectc.flashcards", category: "review")
 
     private struct UndoEntry {
         let cardId: Int64
@@ -59,6 +72,11 @@ final class ReviewSession {
         let before: ImportedCardSchedule
         let elapsedDays: Double
         let learningSteps: Int
+    }
+
+    private struct PreparedCard {
+        let card: StudyCard
+        let rendered: RenderedCard
     }
 
     init(deckId: Int64, context: ModelContext, settings: AppSettings = .current) {
@@ -89,48 +107,96 @@ final class ReviewSession {
     func setNightMode(_ on: Bool) {
         guard on != nightMode else { return }
         nightMode = on
-        if phase == .question || phase == .answer { rebuildHTML() }
+        if phase == .question || phase == .answer { updatePage() }
     }
 
     // MARK: 다음 카드
 
+    /// 처음 열 때, 대기가 끝났을 때, 앱에 돌아왔을 때: 덱과 오늘 기록을 다시 읽고 다음 카드를 고른다.
     func loadNext() {
         do {
+            try reloadSnapshot(now: Date())
+            try showNext()
+        } catch {
+            phase = .failed("카드를 불러오지 못했습니다: \(error.localizedDescription)")
+        }
+    }
+
+    private func reloadSnapshot(now: Date) throws {
+        if deckNames.isEmpty {
             let decks = try context.fetch(FetchDescriptor<StudyDeck>())
             deckNames = Dictionary(decks.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
             deckName = deckNames[deckId]?.components(separatedBy: "::").last ?? ""
+        }
+        snapshot = try StudySnapshot.load(context: context, settings: settings, now: now, studyDay: studyDay)
+    }
 
-            let snapshot = try StudySnapshot.load(context: context, settings: settings)
-            let queue = snapshot.queue(for: deckId)
-            counts = queue.counts
-            summary = snapshot.summary(for: deckId)
+    /// 답한 뒤: DB를 다시 읽지 않고 메모리의 스냅샷에 답한 결과만 반영해서 다음 카드를 고른다.
+    private func advance(adding done: DoneReview) throws {
+        let now = Date()
+        if let current = snapshot, current.dayStart == studyDay.start(of: now) {
+            snapshot = current.applying(cards: try QueueCardCache.shared.cards(context: context), adding: done, now: now)
+        } else {
+            // 새벽 4시가 지났으면 오늘 기록을 다시 읽는다.
+            try reloadSnapshot(now: now)
+        }
+        try showNext()
+    }
 
-            guard let nextId = queue.nextCardId else {
-                currentCard = nil
-                rendered = nil
-                currentKind = nil
-                // 덱 목록 요약과 같은 기준: 가장 빠른 학습 카드가 큐에 다시 나오는 시각
-                if let next = summary?.nextLearning {
-                    phase = .waiting(until: next.availableAt)
-                } else {
-                    phase = .finished
-                }
-                return
-            }
+    private func showNext() throws {
+        guard let snapshot else { return }
+        let queue = Perf.measure("queue.build") { snapshot.queue(for: deckId) }
+        counts = queue.counts
 
-            let descriptor = FetchDescriptor<StudyCard>(predicate: #Predicate { $0.id == nextId })
-            guard let card = try context.fetch(descriptor).first else {
-                phase = .failed("카드를 찾을 수 없습니다.")
-                return
-            }
-            currentCard = card
-            currentKind = card.state == .relearning ? .learning : card.state
-            rendered = try render(card)
+        guard let nextId = queue.nextCardId else {
+            currentCard = nil
+            rendered = nil
+            currentKind = nil
             previews = []
-            phase = .question
-            rebuildHTML()
-        } catch {
-            phase = .failed("카드를 불러오지 못했습니다: \(error.localizedDescription)")
+            prefetched = nil
+            upcomingId = nil
+            // 덱 목록 요약과 같은 기준: 가장 빠른 학습 카드가 큐에 다시 나오는 시각
+            let summary = snapshot.summary(for: deckId)
+            self.summary = summary
+            if let next = summary.nextLearning {
+                phase = .waiting(until: next.availableAt)
+            } else {
+                phase = .finished
+            }
+            flushSave()
+            return
+        }
+
+        let next: PreparedCard
+        if let ready = prefetched, ready.card.id == nextId {
+            next = ready
+        } else {
+            next = try prepare(cardId: nextId)
+        }
+        prefetched = nil
+        // 지금 카드를 답하면 큐에서 빠지므로, 그다음 카드는 큐 순서에서 지금 카드 다음이다.
+        let order = queue.learningDue + queue.reviews + queue.newCards + queue.learnAhead
+        upcomingId = order.first { $0 != nextId }
+        present(next)
+    }
+
+    private func present(_ prepared: PreparedCard) {
+        currentCard = prepared.card
+        currentKind = prepared.card.state == .relearning ? .learning : prepared.card.state
+        rendered = prepared.rendered
+        previews = []
+        readyPreviews = nil
+        phase = .question
+        updatePage()
+    }
+
+    private func prepare(cardId: Int64) throws -> PreparedCard {
+        try Perf.measure("card.prepare") {
+            let descriptor = FetchDescriptor<StudyCard>(predicate: #Predicate { $0.id == cardId })
+            guard let card = try context.fetch(descriptor).first else {
+                throw SessionError.missing("카드")
+            }
+            return PreparedCard(card: card, rendered: try render(card))
         }
     }
 
@@ -159,36 +225,78 @@ final class ReviewSession {
         ))
     }
 
-    private func rebuildHTML() {
+    private func updatePage() {
         guard let rendered else { return }
         let side: CardSide = phase == .answer ? .answer : .question
-        html = CardRenderer.htmlDocument(
+        page = CardRenderer.page(
             body: side == .answer ? rendered.answer : rendered.question,
             css: rendered.css,
             cardOrd: rendered.cardOrd,
             nightMode: nightMode,
             side: side
         )
-        pageID = UUID().uuidString
+        pageID += 1
+    }
+
+    /// 카드가 화면에 뜬 뒤에 할 일: 미뤄 둔 저장, 정답 버튼 간격 계산, 다음 카드 미리 렌더링.
+    /// 미리 열어 둘 소리 파일 이름을 돌려준다.
+    func cardDidAppear() -> [String] {
+        flushSave()
+        guard phase == .question, let card = currentCard else { return [] }
+
+        let now = Date()
+        readyPreviews = (now, makePreviews(for: card, at: now))
+
+        var sounds = rendered?.answerAutoplaySounds ?? []
+        if let id = upcomingId, prefetched?.card.id != id {
+            do {
+                prefetched = try prepare(cardId: id)
+            } catch {
+                prefetched = nil
+                logger.error("다음 카드 준비 실패: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+        sounds += prefetched?.rendered.questionSounds ?? []
+        return sounds
+    }
+
+    /// 답한 내용을 디스크에 저장한다. 다음 카드가 뜬 뒤, 화면을 떠날 때, 앱이 백그라운드로 갈 때 부른다.
+    func flushSave() {
+        guard needsSave else { return }
+        needsSave = false
+        do {
+            try Perf.measure("context.save") { try context.save() }
+        } catch {
+            logger.error("저장 실패: \(error.localizedDescription, privacy: .public)")
+            phase = .failed("답을 저장하지 못했습니다: \(error.localizedDescription)")
+        }
     }
 
     // MARK: 정답 보기 / 답하기
 
     func showAnswer() {
         guard phase == .question, let card = currentCard else { return }
-        let now = Date()
+        // 앞면이 뜬 뒤 미리 계산해 둔 간격을 쓴다. 오래 머물렀으면 다시 계산한다(표시용).
+        if let ready = readyPreviews, Date().timeIntervalSince(ready.at) < 60 {
+            previews = ready.items
+        } else {
+            previews = makePreviews(for: card, at: Date())
+        }
+        phase = .answer
+        updatePage()
+    }
+
+    private func makePreviews(for card: StudyCard, at now: Date) -> [ButtonPreview] {
         do {
             // 표시용 미리보기. 저장할 때는 버튼을 누른 시각으로 다시 계산한다.
             let intervals = try ReviewScheduling.previewIntervals(card: card.fsrsCard, at: now, fsrs: fsrs)
-            previews = [Rating.again, .hard, .good, .easy].map { rating in
+            return [Rating.again, .hard, .good, .easy].map { rating in
                 ButtonPreview(rating: rating, intervalText: IntervalFormatter.string(seconds: intervals[rating] ?? 0))
             }
         } catch {
-            previews = []
             logger.error("FSRS 미리보기 실패: \(error.localizedDescription, privacy: .public)")
+            return []
         }
-        phase = .answer
-        rebuildHTML()
     }
 
     func answer(_ rating: Rating) {
@@ -215,59 +323,71 @@ final class ReviewSession {
                 difficulty: item.card.difficulty,
                 isImported: false
             ))
-            try context.save()
+            // 저장은 다음 카드가 화면에 뜬 뒤에 한다(cardDidAppear).
+            needsSave = true
+            QueueCardCache.shared.update(card)
             undoStack.append(entry)
             canUndo = true
             reviewedCount += 1
             logger.notice("ANSWER card=\(card.id) rating=\(rating.rawValue) before=\(before.state.rawValue) due=\(item.card.due.timeIntervalSince1970)")
+            try advance(adding: DoneReview(deckId: card.deckId, stateBefore: before.state, cardId: card.id))
         } catch {
             phase = .failed("답을 저장하지 못했습니다: \(error.localizedDescription)")
-            return
         }
-        loadNext()
     }
 
     /// 마지막 답변 되돌리기: 답하기 전 상태로 복원하고 ReviewRecord를 지운다.
     func undo() {
         guard let entry = undoStack.popLast() else { return }
         canUndo = !undoStack.isEmpty
+        // 아직 저장하지 않은 기록이 있으면 먼저 저장해서, 아래 삭제가 그 기록을 찾게 한다.
+        flushSave()
         do {
             let cardId = entry.cardId
             let recordId = entry.recordId
-            if let card = try context.fetch(FetchDescriptor<StudyCard>(predicate: #Predicate { $0.id == cardId })).first {
-                let s = entry.before
-                card.deckId = s.deckId
-                card.state = s.state
-                card.due = s.due
-                card.newPosition = s.newPosition
-                card.isSuspended = s.isSuspended
-                card.scheduledDays = s.scheduledDays
-                card.stability = s.stability
-                card.difficulty = s.difficulty
-                card.reps = s.reps
-                card.lapses = s.lapses
-                card.lastReview = s.lastReview
-                card.elapsedDays = entry.elapsedDays
-                card.learningSteps = entry.learningSteps
+            guard let card = try context.fetch(FetchDescriptor<StudyCard>(predicate: #Predicate { $0.id == cardId })).first else {
+                loadNext()
+                return
             }
+            let s = entry.before
+            card.deckId = s.deckId
+            card.state = s.state
+            card.due = s.due
+            card.newPosition = s.newPosition
+            card.isSuspended = s.isSuspended
+            card.scheduledDays = s.scheduledDays
+            card.stability = s.stability
+            card.difficulty = s.difficulty
+            card.reps = s.reps
+            card.lapses = s.lapses
+            card.lastReview = s.lastReview
+            card.elapsedDays = entry.elapsedDays
+            card.learningSteps = entry.learningSteps
             try context.delete(model: ReviewRecord.self, where: #Predicate { $0.id == recordId })
             try context.save()
             reviewedCount = max(0, reviewedCount - 1)
+            QueueCardCache.shared.update(card)
 
-            // 되돌린 카드를 다시 보여준다.
-            if let card = try context.fetch(FetchDescriptor<StudyCard>(predicate: #Predicate { $0.id == cardId })).first {
-                let snapshot = try StudySnapshot.load(context: context, settings: settings)
-                counts = snapshot.queue(for: deckId).counts
-                summary = snapshot.summary(for: deckId)
-                currentCard = card
-                currentKind = card.state == .relearning ? .learning : card.state
-                rendered = try render(card)
-                previews = []
-                phase = .question
-                rebuildHTML()
+            let now = Date()
+            if let current = snapshot, current.dayStart == studyDay.start(of: now) {
+                snapshot = current.applying(cards: try QueueCardCache.shared.cards(context: context), removingLastDoneFor: cardId, now: now)
             } else {
-                loadNext()
+                try reloadSnapshot(now: now)
             }
+            if let snapshot {
+                counts = snapshot.queue(for: deckId).counts
+                summary = nil
+            }
+
+            // 되돌린 카드를 다시 보여준다. 방금까지 보던 카드는 그다음에 나올 테니 준비된 채로 둔다.
+            if let shown = currentCard, let shownRendered = rendered, shown.id != cardId {
+                prefetched = PreparedCard(card: shown, rendered: shownRendered)
+                upcomingId = shown.id
+            } else {
+                prefetched = nil
+                upcomingId = nil
+            }
+            present(PreparedCard(card: card, rendered: try render(card)))
         } catch {
             phase = .failed("되돌리지 못했습니다: \(error.localizedDescription)")
         }

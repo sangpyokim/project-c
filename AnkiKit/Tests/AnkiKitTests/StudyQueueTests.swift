@@ -157,6 +157,31 @@ final class StudyQueueTests: XCTestCase {
         XCTAssertEqual(waiting.laterLearningDue, now.addingTimeInterval(3600))
     }
 
+    /// 덱 목록용 일괄 계산은 덱마다 따로 계산한 것과 같아야 한다.
+    func testBuildAllMatchesBuild() {
+        let h = hierarchy(overrides: [coreDay1: (5, 1), basic: (3, 200)])
+        let cards = newCards(coreDay1, count: 30, startId: 100, startPosition: 50)
+            + newCards(coreDay2, count: 30, startId: 200, startPosition: 0)
+            + newCards(basicDay1, count: 30, startId: 300, startPosition: 25)
+            + [
+                QueueCard(id: 1, deckId: coreDay1, state: .review, due: now.addingTimeInterval(-86_400)),
+                QueueCard(id: 2, deckId: coreDay1, state: .review, due: now.addingTimeInterval(-60)),
+                QueueCard(id: 3, deckId: basicDay1, state: .review, due: now.addingTimeInterval(60)),
+                QueueCard(id: 4, deckId: coreDay2, state: .learning, due: now.addingTimeInterval(-10)),
+                QueueCard(id: 5, deckId: basicDay1, state: .relearning, due: now.addingTimeInterval(600)),
+                QueueCard(id: 6, deckId: coreDay2, state: .learning, due: now.addingTimeInterval(3 * 3600)),
+                QueueCard(id: 7, deckId: coreDay1, state: .review, due: now, isSuspended: true),
+            ]
+        let done = [DoneReview(deckId: coreDay1, stateBefore: .new), DoneReview(deckId: basicDay1, stateBefore: .review)]
+        let all = [root, core, basic, coreDay1, coreDay2, basicDay1]
+        let batched = StudyQueueBuilder.buildAll(roots: all, hierarchy: h, cards: cards.shuffled(), doneToday: done, now: now, dayEnd: dayEnd)
+        XCTAssertEqual(batched.count, all.count)
+        for id in all {
+            let single = StudyQueueBuilder.build(root: id, hierarchy: h, cards: cards, doneToday: done, now: now, dayEnd: dayEnd)
+            XCTAssertEqual(batched[id], single, "덱 \(id)")
+        }
+    }
+
     func testForecastAndBadge() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Seoul")!

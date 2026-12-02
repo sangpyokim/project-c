@@ -15,6 +15,7 @@ struct DeckListView: View {
 
     @State private var model = DeckListModel()
     @State private var path: [Int64] = []
+    @State private var reloadScheduled = false
     @State private var showingImporter = false
     @State private var showingSettings = false
     @State private var optionsDeck: DeckRow?
@@ -59,8 +60,10 @@ struct DeckListView: View {
             })
         }
         .onAppear(perform: reload)
-        .onChange(of: events.dataVersion) { reload() }
-        .onChange(of: path) { if path.isEmpty { reload() } }
+        // 공부 화면이 위에 있으면 덱 목록은 안 보이므로 돌아올 때(path가 비었을 때) 한 번만 다시 계산한다.
+        // 돌아올 때는 path 변경과 공부 끝 신호가 같이 오므로 한 번으로 합친다.
+        .onChange(of: events.dataVersion) { if path.isEmpty { scheduleReload() } }
+        .onChange(of: path) { if path.isEmpty { scheduleReload() } }
         .onChange(of: events.openSettingsRequest) {
             if events.openSettingsRequest {
                 showingSettings = true
@@ -237,6 +240,16 @@ struct DeckListView: View {
 
     private func reload() {
         model.reload(context: context)
+    }
+
+    /// 같은 순간에 여러 번 요청돼도 한 번만 다시 계산한다.
+    private func scheduleReload() {
+        guard !reloadScheduled else { return }
+        reloadScheduled = true
+        Task { @MainActor in
+            reloadScheduled = false
+            reload()
+        }
     }
 }
 

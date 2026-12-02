@@ -100,6 +100,8 @@ final class ImportController {
     }
 
     private func finish(_ summary: ImportSummary) {
+        // 가져오기는 다른 컨텍스트에서 카드를 바꿨으므로 메모리의 카드 목록을 비운다.
+        QueueCardCache.shared.invalidate()
         phase = .finished(summary)
         progress = 1
         onFinished?()
@@ -110,6 +112,8 @@ final class ImportController {
     }
 
     private func fail(_ error: Error) {
+        // 나눠서 저장하다 실패했으면 일부 카드가 이미 바뀌었을 수 있다.
+        QueueCardCache.shared.invalidate()
         let text = Self.koreanDescription(of: error)
         logger.error("IMPORT_FAILED \(text, privacy: .public)")
         print("IMPORT_FAILED \(text)")

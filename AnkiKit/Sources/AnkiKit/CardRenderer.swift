@@ -70,6 +70,27 @@ public struct RenderedCard: Sendable, Equatable {
     public var cardOrd: Int
 }
 
+/// 웹뷰에 보여줄 카드 한 면.
+public struct CardPage: Sendable, Equatable {
+    public var body: String
+    public var css: String
+    public var bodyClass: String
+    /// 뒷면이면 `#answer`로 스크롤한다(없으면 맨 위).
+    public var scrollToAnswer: Bool
+
+    public init(body: String, css: String, bodyClass: String, scrollToAnswer: Bool) {
+        self.body = body
+        self.css = css
+        self.bodyClass = bodyClass
+        self.scrollToAnswer = scrollToAnswer
+    }
+
+    /// `callAsyncJavaScript`의 인자로 넘길 값
+    public var scriptArgument: [String: Any] {
+        ["body": body, "css": css, "bodyClass": bodyClass, "scrollToAnswer": scrollToAnswer]
+    }
+}
+
 public enum CardRenderer {
     /// 일반 노트타입은 card.ord에 맞는 템플릿, cloze 노트타입은 항상 ord 0 템플릿.
     public static func template(for notetype: AnkiNotetype, cardOrd: Int) -> AnkiTemplate? {
@@ -121,39 +142,59 @@ public enum CardRenderer {
         )
     }
 
-    /// WKWebView에 띄울 완전한 HTML 문서.
-    /// 노트타입 css를 `<style>`로 넣고, body에 `card cardN` 클래스를 준다. 다크 모드면 `nightMode night_mode`를 더한다.
-    public static func htmlDocument(body: String, css: String, cardOrd: Int, nightMode: Bool, side: CardSide) -> String {
+    /// 카드 한 면을 웹뷰에 보여줄 내용.
+    /// body에 `card cardN` 클래스를 준다. 다크 모드면 `nightMode night_mode`를 더한다.
+    public static func page(body: String, css: String, cardOrd: Int, nightMode: Bool, side: CardSide) -> CardPage {
         var classes = "card card\(cardOrd + 1)"
         if nightMode { classes += " nightMode night_mode" }
-        let scrollScript = side == .answer ? """
-        window.addEventListener('load', function () {
-          var answer = document.getElementById('answer');
-          if (answer) { answer.scrollIntoView(); }
-        });
-        """ : ""
-        return """
-        <!DOCTYPE html>
-        <html>
-        <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <style>\(baseCSS)</style>
-        <style>\(css)</style>
-        <script>
-        function ankiPlaySound(el) {
-          try { window.webkit.messageHandlers.sound.postMessage(el.getAttribute('data-sound')); } catch (e) {}
-          return false;
-        }
-        \(scrollScript)
-        </script>
-        </head>
-        <body class="\(classes)">
-        <div id="qa">\(body)</div>
-        </body>
-        </html>
-        """
+        return CardPage(body: body, css: css, bodyClass: classes, scrollToAnswer: side == .answer)
     }
+
+    /// 한 번만 여는 셸 문서. 카드를 바꿀 때마다 페이지를 새로 여는 대신(파일 쓰기 + 내비게이션)
+    /// `showCardScript`로 내용만 바꾼다. Anki 데스크톱 리뷰어와 같은 방식이다.
+    public static let shellDocument = """
+    <!DOCTYPE html>
+    <html>
+    <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>\(baseCSS)</style>
+    <style id="notetype-css"></style>
+    <script>
+    function ankiPlaySound(el) {
+      try { window.webkit.messageHandlers.sound.postMessage(el.getAttribute('data-sound')); } catch (e) {}
+      return false;
+    }
+    function _showCard(page) {
+      var style = document.getElementById('notetype-css');
+      if (style.textContent !== page.css) { style.textContent = page.css; }
+      document.body.className = page.bodyClass;
+      var qa = document.getElementById('qa');
+      qa.innerHTML = page.body;
+      // innerHTML로 넣은 <script>는 실행되지 않으므로 새로 만들어 실행한다.
+      var scripts = qa.querySelectorAll('script');
+      for (var i = 0; i < scripts.length; i++) {
+        var old = scripts[i];
+        var fresh = document.createElement('script');
+        for (var j = 0; j < old.attributes.length; j++) {
+          fresh.setAttribute(old.attributes[j].name, old.attributes[j].value);
+        }
+        fresh.text = old.text;
+        old.parentNode.replaceChild(fresh, old);
+      }
+      var answer = page.scrollToAnswer ? document.getElementById('answer') : null;
+      if (answer) { answer.scrollIntoView(); } else { window.scrollTo(0, 0); }
+    }
+    </script>
+    </head>
+    <body class="card">
+    <div id="qa"></div>
+    </body>
+    </html>
+    """
+
+    /// 셸 문서에서 카드를 바꾸는 호출. `callAsyncJavaScript`에 `page` 인자로 `CardPage.scriptArgument`를 넘긴다.
+    public static let showCardScript = "_showCard(page)"
 
     /// 기본 스타일. 모두 `:where()`로 감싸 명시도를 0으로 만들어서 덱 CSS가 항상 이긴다.
     static let baseCSS = """

@@ -46,6 +46,22 @@ xcodebuild -project Flashcards.xcodeproj -scheme Flashcards \
 
 실기기에서는 `xcrun devicectl device process launch --console --device <기기> com.mark.projectc.flashcards -- <인자…>`로 넘긴다 (`--` 뒤에).
 
+### 속도 측정
+
+Debug 빌드는 콘솔에 `PERF …` 줄을 남긴다. 위 `devicectl … --console`로 실기기에서 실행하면 볼 수 있다.
+
+- `answer → shown 12ms`: 답 버튼을 누르고 다음 카드가 웹뷰에 들어갈 때까지
+- `showAnswer → shown`: "정답 보기"부터 뒷면이 들어갈 때까지
+- `queue.build`, `card.prepare`, `context.save`, `deckList.reload`, `cache.loadCards`: 구간별 시간
+
+Instruments의 Points of Interest에도 같은 구간이 찍힌다(Release 빌드 포함).
+
+카드를 넘길 때 빠른 이유(바꿀 때 지킬 것):
+- 카드 목록은 `QueueCardCache`가 메모리에 들고 있다. 카드 일정을 바꾸는 코드를 새로 넣으면 캐시를 고치거나(`update`) 비워야(`invalidate`) 한다.
+- 웹뷰는 셸 문서를 한 번만 열고 JavaScript로 내용만 바꾼다(`CardRenderer.shellDocument`).
+- 저장, 다음 카드 렌더링, 다음 소리 미리 열기는 카드가 화면에 뜬 뒤에 한다(`ReviewSession.cardDidAppear`).
+- 공부 중에는 덱 목록·배지를 다시 계산하지 않는다. 공부 화면을 떠날 때 한 번 한다.
+
 ## 실기기 설치 (무료 Apple ID)
 
 1. Mac에서 `xcodegen generate` 후 `Flashcards.xcodeproj`를 Xcode로 연다.

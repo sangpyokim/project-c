@@ -33,11 +33,17 @@ final class DeckListModel {
     private(set) var lastError: String?
 
     func reload(context: ModelContext, now: Date = Date()) {
+        Perf.measure("deckList.reload") { reloadNow(context: context, now: now) }
+    }
+
+    private func reloadNow(context: ModelContext, now: Date) {
         do {
             let decks = try context.fetch(FetchDescriptor<StudyDeck>())
             let snapshot = try StudySnapshot.load(context: context, now: now)
             totalDeckCount = decks.count
             let progress = snapshot.deckProgress
+            // 보이지 않는 덱도 "오늘 공부 시작"에서 쓰므로 전부 한 번에 계산한다.
+            let queues = snapshot.queues(for: decks.map(\.id))
             var countsById: [Int64: DeckCounts] = [:]
 
             // 이름으로 트리 구성 (Anki처럼 대소문자 무시 정렬)
@@ -53,7 +59,7 @@ final class DeckListModel {
             var result: [DeckRow] = []
             func visit(_ deck: StudyDeck, depth: Int) {
                 let kids = children[deck.id] ?? []
-                let counts = snapshot.queue(for: deck.id).counts
+                let counts = queues[deck.id]?.counts ?? snapshot.queue(for: deck.id).counts
                 countsById[deck.id] = counts
                 result.append(DeckRow(
                     id: deck.id,
@@ -78,7 +84,7 @@ final class DeckListModel {
             overallProgress = snapshot.overallProgress
             deckNames = Dictionary(decks.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
             for root in summary?.availableDeckIds ?? [] where countsById[root] == nil {
-                countsById[root] = snapshot.queue(for: root).counts
+                countsById[root] = queues[root]?.counts ?? snapshot.queue(for: root).counts
             }
             deckCounts = countsById
             lastError = nil

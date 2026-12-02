@@ -8,12 +8,14 @@ struct ReviewView: View {
 
     @Environment(\.modelContext) private var context
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(AppEvents.self) private var events
     @AppStorage(SettingsKey.autoplaySound) private var autoplaySound = true
     @AppStorage(SettingsKey.playInSilentMode) private var playInSilentMode = true
 
     @State private var session: ReviewSession?
     @State private var audio = AudioPlayer()
+    @State private var clock = TransitionClock()
     @State private var now = Date()
 
     private let ticker = Timer.publish(every: 15, on: .main, in: .common).autoconnect()
@@ -42,7 +44,6 @@ struct ReviewView: View {
                 Button {
                     audio.stop()
                     session?.undo()
-                    events.dataChanged()
                 } label: {
                     Image(systemName: "arrow.uturn.backward")
                 }
@@ -62,12 +63,17 @@ struct ReviewView: View {
         }
         .onDisappear {
             audio.stop()
+            session?.flushSave()
+            // 덱 목록·배지·알림은 공부 화면을 떠날 때 한 번만 다시 계산한다.
             if (session?.reviewedCount ?? 0) > 0 {
                 events.studyFinished()
             }
         }
         .onChange(of: colorScheme) { _, scheme in
             session?.setNightMode(scheme == .dark)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { session?.flushSave() }
         }
         .onChange(of: session?.phase) { _, phase in
             if phase == .finished, (session?.reviewedCount ?? 0) > 0 {
@@ -110,10 +116,16 @@ struct ReviewView: View {
             countsBar(session)
             CardWebView(
                 pageID: session.pageID,
-                html: session.html,
+                page: session.page,
                 mediaDirectory: AppPaths.media,
                 onSoundTap: { name in audio.play([name], in: AppPaths.media) },
-                onLoaded: { autoplay(session) }
+                onShown: {
+                    clock.end()
+                    autoplay(session)
+                    // 화면에 뜬 뒤: 저장, 다음 카드 준비, 다음 소리 미리 열기
+                    let upcoming = Perf.measure("cardDidAppear") { session.cardDidAppear() }
+                    audio.preload(upcoming, in: AppPaths.media)
+                }
             )
             .id("card")
             bottomBar(session)
@@ -153,8 +165,7 @@ struct ReviewView: View {
         Group {
             if session.phase == .question {
                 Button {
-                    audio.stop()
-                    session.showAnswer()
+                    showAnswerTapped()
                 } label: {
                     Text("정답 보기")
                         .font(.headline)
@@ -166,9 +177,7 @@ struct ReviewView: View {
                 HStack(spacing: 8) {
                     ForEach(session.previews) { preview in
                         Button {
-                            audio.stop()
-                            session.answer(preview.rating)
-                            events.dataChanged()
+                            answerTapped(preview.rating)
                         } label: {
                             VStack(spacing: 2) {
                                 Text(preview.intervalText)
@@ -221,6 +230,23 @@ struct ReviewView: View {
         }
     }
 
+    // MARK: 버튼
+
+    private func showAnswerTapped() {
+        guard let session, session.phase == .question else { return }
+        clock.begin("showAnswer")
+        audio.stop()
+        Perf.measure("session.showAnswer") { session.showAnswer() }
+    }
+
+    private func answerTapped(_ rating: Rating) {
+        guard let session, session.phase == .answer else { return }
+        clock.begin("answer")
+        audio.stop()
+        // 덱 목록·배지는 여기서 다시 계산하지 않는다(화면을 떠날 때 한 번). 카드마다 하면 넘김이 느려진다.
+        Perf.measure("session.answer") { session.answer(rating) }
+    }
+
     // MARK: 소리
 
     private func autoplay(_ session: ReviewSession) {
@@ -253,17 +279,15 @@ struct ReviewView: View {
             let parts = action.split(separator: ":").map(String.init)
             switch parts.first {
             case "show":
-                audio.stop()
-                session?.showAnswer()
+                showAnswerTapped()
             case "answer":
                 if session?.phase == .question {
-                    audio.stop()
-                    session?.showAnswer()
+                    showAnswerTapped()
+                    try? await Task.sleep(for: .seconds(0.5))
                     logDebugState("show")
                 }
                 if let value = parts.dropFirst().first.flatMap(Int.init), let rating = Rating(rawValue: value) {
-                    audio.stop()
-                    session?.answer(rating)
+                    answerTapped(rating)
                 }
             case "undo":
                 audio.stop()

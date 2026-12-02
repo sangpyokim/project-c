@@ -189,16 +189,27 @@ final class SoundRenderingTests: XCTestCase {
         XCTAssertTrue(rendered.answer.contains("<hr id=answer>"))
     }
 
-    func testHTMLDocument() {
-        let html = CardRenderer.htmlDocument(body: "<b>x</b>", css: ".card { color: red; }", cardOrd: 1, nightMode: true, side: .answer)
+    func testCardPage() {
+        let page = CardRenderer.page(body: "<b>x</b>", css: ".card { color: red; }", cardOrd: 1, nightMode: true, side: .answer)
+        XCTAssertEqual(page.body, "<b>x</b>")
+        XCTAssertEqual(page.css, ".card { color: red; }")
+        XCTAssertEqual(page.bodyClass, "card card2 nightMode night_mode")
+        XCTAssertTrue(page.scrollToAnswer)
+        XCTAssertEqual(page.scriptArgument["bodyClass"] as? String, "card card2 nightMode night_mode")
+
+        let light = CardRenderer.page(body: "", css: "", cardOrd: 0, nightMode: false, side: .question)
+        XCTAssertEqual(light.bodyClass, "card card1")
+        XCTAssertFalse(light.scrollToAnswer)
+    }
+
+    func testShellDocument() {
+        let html = CardRenderer.shellDocument
         XCTAssertTrue(html.contains("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"))
-        XCTAssertTrue(html.contains("<style>.card { color: red; }</style>"))
-        XCTAssertTrue(html.contains("<body class=\"card card2 nightMode night_mode\">"))
+        XCTAssertTrue(html.contains("<style id=\"notetype-css\"></style>"))
+        XCTAssertTrue(html.contains("<div id=\"qa\"></div>"))
+        XCTAssertTrue(html.contains("function _showCard(page)"))
         XCTAssertTrue(html.contains("getElementById('answer')"))
         XCTAssertTrue(html.contains("messageHandlers.sound"))
-
-        let light = CardRenderer.htmlDocument(body: "", css: "", cardOrd: 0, nightMode: false, side: .question)
-        XCTAssertTrue(light.contains("<body class=\"card card1\">"))
-        XCTAssertFalse(light.contains("getElementById('answer')"))
+        XCTAssertTrue(CardRenderer.showCardScript.hasPrefix("_showCard("))
     }
 }
