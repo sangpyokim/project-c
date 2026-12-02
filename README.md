@@ -48,7 +48,7 @@ xcodebuild -project Flashcards.xcodeproj -scheme Flashcards \
 
 ### 속도 측정
 
-Debug 빌드는 콘솔에 `PERF …` 줄을 남긴다. 위 `devicectl … --console`로 실기기에서 실행하면 볼 수 있다.
+Debug 빌드는 콘솔에 `PERF …` 줄을 남긴다. 실기기에서는 `Tools/install-iphone.sh --debug`로 설치한 뒤 위 `devicectl … --console`로 실행하면 볼 수 있다.
 
 - `answer → shown 12ms`: 답 버튼을 누르고 다음 카드가 웹뷰에 들어갈 때까지
 - `showAnswer → shown`: "정답 보기"부터 뒷면이 들어갈 때까지
@@ -64,13 +64,26 @@ Instruments의 Points of Interest에도 같은 구간이 찍힌다(Release 빌�
 
 ## 실기기 설치 (무료 Apple ID)
 
+### 스크립트로 (처음 한 번 Xcode로 설치한 뒤부터)
+
+iPhone을 USB로 연결하고 잠금을 푼 뒤:
+
+```sh
+Tools/install-iphone.sh            # Release 빌드 (평소 공부용, 더 빠름)
+Tools/install-iphone.sh --debug    # Debug 빌드 (PERF 로그, 디버그 실행 인자)
+```
+
+기기를 찾고, 키체인의 Apple Development 인증서에서 서명 팀을 읽고, 필요하면 `xcodegen generate`를 한 뒤 빌드·설치·실행까지 한다. 끝나면 언제까지 열리는지 알려 준다. 7일이 지나 앱이 안 열리면 이것만 다시 실행하면 된다(앱을 지우지 않으므로 데이터가 남는다). 빌드 로그는 `build/install-iphone.log`.
+
+### Xcode로 (처음 설치)
+
 1. Mac에서 `xcodegen generate` 후 `Flashcards.xcodeproj`를 Xcode로 연다.
 2. Xcode › Settings › Accounts에 Apple ID를 추가한다.
 3. 프로젝트 › 타깃 `Flashcards` › Signing & Capabilities에서 Team을 내 Apple ID(Personal Team)로 고른다. Bundle Identifier는 `com.mark.projectc.flashcards` 그대로 둔다.
 4. iPhone을 USB로 연결하고, iPhone에서 설정 › 개인정보 보호 및 보안 › 개발자 모드를 켠다(재시동 필요).
 5. Xcode 상단에서 실행 대상을 내 iPhone으로 고르고 ▶︎(Run).
 6. 처음 실행할 때 "신뢰하지 않는 개발자"가 뜨면: iPhone 설정 › 일반 › VPN 및 기기 관리 › 내 Apple ID › 신뢰.
-7. 7일이 지나 앱이 안 열리면 앱을 **지우지 말고** 5번만 다시 한다. 번들 ID가 같으므로 데이터가 남는다.
+7. 7일이 지나 앱이 안 열리면 앱을 **지우지 말고** `Tools/install-iphone.sh`를 실행하거나 5번만 다시 한다. 번들 ID가 같으므로 데이터가 남는다. Xcode ▶︎는 Debug 빌드를 넣는다.
 
 ## 확인 체크리스트
 
