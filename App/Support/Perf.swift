@@ -86,3 +86,48 @@ final class TransitionClock {
         state = nil
     }
 }
+
+/// 버튼을 누른 뒤 화면이 얼마나 빨리, 얼마나 매끄럽게 바뀌는지 잰다.
+/// 누른 뒤 0.4초 동안 화면 주기(60Hz면 약 17ms)마다 콜백을 받아
+/// - 첫 프레임: 누른 뒤 메인 스레드가 처음 비었을 때
+/// - 최대 간격: 프레임 사이가 가장 길게 벌어진 시간 (17ms 근처면 끊김 없음, 그보다 길면 그만큼 멈칫)
+/// 을 남긴다. 로그를 켰을 때만 동작한다.
+@MainActor
+final class FrameProbe: NSObject {
+    private static var active: Set<FrameProbe> = []
+    private static let window: CFTimeInterval = 0.4
+    private let name: String
+    private let start: CFTimeInterval
+    private var firstFrame: CFTimeInterval?
+    private var lastFrame: CFTimeInterval
+    private var maxGap: CFTimeInterval = 0
+    private var link: CADisplayLink?
+
+    private init(name: String, start: CFTimeInterval) {
+        self.name = name
+        self.start = start
+        self.lastFrame = start
+    }
+
+    static func log(_ name: String, since start: CFTimeInterval = Perf.now()) {
+        guard Perf.enabled else { return }
+        let probe = FrameProbe(name: name, start: start)
+        active.insert(probe)
+        let link = CADisplayLink(target: probe, selector: #selector(tick))
+        link.add(to: .main, forMode: .common)
+        probe.link = link
+    }
+
+    @objc private func tick(_ link: CADisplayLink) {
+        let now = Perf.now()
+        if firstFrame == nil { firstFrame = now }
+        maxGap = max(maxGap, now - lastFrame)
+        lastFrame = now
+        guard now - start >= Self.window else { return }
+        link.invalidate()
+        self.link = nil
+        let first = Int((((firstFrame ?? now) - start) * 1000).rounded())
+        Perf.log("\(name) → frame \(first)ms, 최대 간격 \(Int((maxGap * 1000).rounded()))ms")
+        Self.active.remove(self)
+    }
+}

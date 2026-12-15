@@ -88,7 +88,7 @@ final class Part5AnalysisTests: XCTestCase {
             attempt("b", false, at: 10), attempt("b", true, at: 20), attempt("b", false, at: 60),
             attempt("c", false, at: 30),
         ]
-        XCTAssertEqual(Part5Analysis.repeatedMisses(attempts), ["b", "a"])
+        XCTAssertEqual(Part5Analysis.repeatedMisses(Part5QuestionSummary.summarize(attempts).values), ["b", "a"])
     }
 
     func testUnresolvedMissesAreQuestionsWhoseLastAnswerWasWrong() {
@@ -98,8 +98,36 @@ final class Part5AnalysisTests: XCTestCase {
             attempt("c", true, at: 1, type: .vocab), attempt("c", false, at: 20, type: .vocab),
             attempt("d", false, at: 30, type: .pos),
         ]
-        XCTAssertEqual(Part5Analysis.unresolvedMisses(attempts, type: .vocab), ["c", "b"])
-        XCTAssertEqual(Part5Analysis.unresolvedMisses(attempts), ["d", "c", "b"])
+        let summaries = Part5QuestionSummary.summarize(attempts).values
+        XCTAssertEqual(Part5Analysis.unresolvedMisses(summaries, type: .vocab), ["c", "b"])
+        XCTAssertEqual(Part5Analysis.unresolvedMisses(summaries), ["d", "c", "b"])
+    }
+
+    func testSummaryKeepsFirstAndLastEvenOutOfOrder() throws {
+        let attempts = [
+            attempt("a", true, at: 30), attempt("a", false, at: 0), attempt("a", false, at: 10), attempt("a", true, at: 20),
+        ]
+        let summary = try XCTUnwrap(Part5QuestionSummary.summarize(attempts)["a"])
+        XCTAssertEqual(summary.attempts, 4)
+        XCTAssertEqual(summary.wrongCount, 2)
+        XCTAssertFalse(summary.firstCorrect)
+        XCTAssertEqual(summary.firstAt, t0)
+        XCTAssertTrue(summary.lastCorrect)
+        XCTAssertEqual(summary.lastAt, t0.addingTimeInterval(30 * 60))
+        XCTAssertEqual(summary.lastWrongAt, t0.addingTimeInterval(10 * 60))
+    }
+
+    func testStatsFromSummariesMatchStatsFromAttempts() {
+        let attempts = [
+            attempt("a", false, at: 0, skill: .posAdverb), attempt("a", true, at: 100, skill: .posAdverb),
+            attempt("b", true, at: 50, type: .vocab, skill: .vocabNoun), attempt("c", false, at: 120, type: .verb),
+        ]
+        let dayStart = t0.addingTimeInterval(90 * 60)
+        var today = Part5Tally()
+        today.add(correct: true, seconds: 15)
+        today.add(correct: false, seconds: 15)
+        XCTAssertEqual(Part5Stats.compute(summaries: Part5QuestionSummary.summarize(attempts).values, today: today),
+                       Part5Stats.compute(attempts, dayStart: dayStart))
     }
 
     func testRecentFirstTriesUseLatestFirstAnswers() {
@@ -107,7 +135,7 @@ final class Part5AnalysisTests: XCTestCase {
         for n in 0..<10 { attempts.append(attempt("old\(n)", false, at: Double(n))) }
         for n in 0..<5 { attempts.append(attempt("new\(n)", true, at: Double(100 + n))) }
         attempts.append(attempt("old0", true, at: 200))   // 다시 푼 것은 세지 않는다
-        let recent = Part5Analysis.recentFirstTries(attempts, count: 6)
+        let recent = Part5Analysis.recentFirstTries(Part5QuestionSummary.summarize(attempts).values, count: 6)
         XCTAssertEqual(recent.count, 6)
         XCTAssertEqual(recent.correct, 5)
     }

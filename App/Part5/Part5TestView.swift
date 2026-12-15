@@ -35,7 +35,26 @@ struct Part5TestView: View {
         }
         .toolbar(.hidden, for: .tabBar)
         .onAppear(perform: startIfNeeded)
+        #if DEBUG
+        .task { await autoAnswerIfRequested() }
+        #endif
     }
+
+    #if DEBUG
+    /// -part5AutoAnswer <수> : 실전에서도 자동으로 고르고(정답 위치 + 수 번째마다 다르게) 마지막에 제출한다 (속도 측정용)
+    private func autoAnswerIfRequested() async {
+        guard UserDefaults.standard.integer(forKey: "part5AutoAnswer") > 0 else { return }
+        try? await Task.sleep(for: .milliseconds(800))
+        while outcome == nil, questions.indices.contains(index) {
+            choose(index.isMultiple(of: 3) ? (questions[index].answer + 1) % 4 : questions[index].answer)
+            if index == questions.count - 1 { break }
+            try? await Task.sleep(for: .milliseconds(600))
+        }
+        try? await Task.sleep(for: .milliseconds(600))
+        submit()
+        print("PART5_AUTO_DONE")
+    }
+    #endif
 
     private var answeredCount: Int { chosen.reduce(0) { $0 + ($1 == nil ? 0 : 1) } }
 
@@ -129,6 +148,8 @@ struct Part5TestView: View {
     private func startIfNeeded() {
         guard !started else { return }
         started = true
+        let openStart = Perf.now()
+        defer { FrameProbe.log("part5.test.open", since: openStart) }
         var set = library.makeTestSet()
         #if DEBUG
         // -part5TestSize <n> : 실전 문제 수를 줄인다 (시뮬레이터에서 제출 흐름 확인용)
@@ -144,6 +165,7 @@ struct Part5TestView: View {
     }
 
     private func choose(_ choice: Int) {
+        FrameProbe.log("part5.test.choose")
         chosen[index] = choice
         // 실제 시험처럼 고르면 바로 다음 문제로 넘어간다(이전 버튼으로 돌아가 고칠 수 있다).
         let current = index
@@ -156,6 +178,7 @@ struct Part5TestView: View {
 
     private func go(to newIndex: Int) {
         guard questions.indices.contains(newIndex) else { return }
+        FrameProbe.log("part5.test.move")
         let now = Date()
         spent[index] += now.timeIntervalSince(visibleSince)
         visibleSince = now
@@ -171,6 +194,8 @@ struct Part5TestView: View {
     }
 
     private func submit() {
+        let submitStart = Perf.now()
+        defer { FrameProbe.log("part5.test.submit", since: submitStart) }
         let now = Date()
         spent[index] += now.timeIntervalSince(visibleSince)
         outcome = library.recordTest(questions: questions, chosen: chosen, spent: spent, startedAt: startedAt, finishedAt: now)

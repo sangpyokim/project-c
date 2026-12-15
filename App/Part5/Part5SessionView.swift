@@ -59,6 +59,9 @@ struct Part5SessionView: View {
         .sensoryFeedback(trigger: answered) { _, _ in lastCorrect ? .success : .error }
         .onAppear(perform: startIfNeeded)
         .onDisappear { library.saveNow() }
+        #if DEBUG
+        .task { await autoAnswerIfRequested() }
+        #endif
     }
 
     private var title: String {
@@ -115,6 +118,8 @@ struct Part5SessionView: View {
 
     private func choose(_ index: Int) {
         guard let question, selected == nil else { return }
+        let tapStart = Perf.now()
+        defer { FrameProbe.log("part5.answer", since: tapStart) }
         let seconds = Date().timeIntervalSince(shownAt)
         selected = index
         lastCorrect = question.isCorrect(index)
@@ -125,12 +130,32 @@ struct Part5SessionView: View {
     }
 
     private func advance() {
+        let tapStart = Perf.now()
+        defer { FrameProbe.log("part5.next", since: tapStart) }
         if isLastReview {
             question = nil
             return
         }
         showNext()
     }
+
+    #if DEBUG
+    /// -part5AutoAnswer <수> : 문제를 그만큼 자동으로 풀고 넘긴다 (속도 측정용, 짝수 번째는 일부러 틀린다)
+    private func autoAnswerIfRequested() async {
+        let count = UserDefaults.standard.integer(forKey: "part5AutoAnswer")
+        guard count > 0 else { return }
+        for step in 0..<count {
+            try? await Task.sleep(for: .milliseconds(200))
+            FrameProbe.log("part5.idle")   // 아무것도 바꾸지 않을 때의 바닥값
+            try? await Task.sleep(for: .milliseconds(500))
+            guard let question else { return }
+            choose(step.isMultiple(of: 2) ? (question.answer + 1) % 4 : question.answer)
+            try? await Task.sleep(for: .milliseconds(700))
+            advance()
+        }
+        print("PART5_AUTO_DONE")
+    }
+    #endif
 
     private func showNext() {
         selected = nil

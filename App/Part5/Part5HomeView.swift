@@ -22,8 +22,14 @@ struct Part5HomeView: View {
                 .navigationDestination(for: Part5Route.self, destination: destination)
         }
         .task {
+            let tabStart = Perf.now()
+            let firstOpen = library.state == .idle
             await library.loadIfNeeded()
+            if firstOpen { FrameProbe.log("part5.tab", since: tabStart) }
             #if DEBUG
+            // -part5RouteAfter <초>: 홈을 잠깐 보여준 뒤 연다 (사람이 누르는 것처럼, 속도 측정용)
+            let delay = UserDefaults.standard.double(forKey: "part5RouteAfter")
+            if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
             openDebugRoute()
             #endif
         }

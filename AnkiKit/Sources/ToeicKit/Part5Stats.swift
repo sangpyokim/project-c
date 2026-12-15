@@ -19,6 +19,76 @@ public struct Part5AttemptInfo: Sendable, Equatable {
     }
 }
 
+/// 문제 하나의 풀이 요약. 기록(답)이 아무리 쌓여도 문제마다 한 줄이라
+/// 이것만 읽으면 정답률·약점·또 틀린 문제를 바로 계산할 수 있다.
+public struct Part5QuestionSummary: Sendable, Equatable {
+    public var questionId: String
+    public var type: Part5Type
+    public var skill: Part5Skill?
+    public var firstAt: Date
+    public var firstCorrect: Bool
+    public var firstSeconds: Double
+    public var lastAt: Date
+    public var lastCorrect: Bool
+    public var lastWrongAt: Date?
+    public var attempts: Int
+    public var wrongCount: Int
+
+    public init(questionId: String, type: Part5Type, skill: Part5Skill?, firstAt: Date, firstCorrect: Bool, firstSeconds: Double,
+                lastAt: Date, lastCorrect: Bool, lastWrongAt: Date?, attempts: Int, wrongCount: Int) {
+        self.questionId = questionId
+        self.type = type
+        self.skill = skill
+        self.firstAt = firstAt
+        self.firstCorrect = firstCorrect
+        self.firstSeconds = firstSeconds
+        self.lastAt = lastAt
+        self.lastCorrect = lastCorrect
+        self.lastWrongAt = lastWrongAt
+        self.attempts = attempts
+        self.wrongCount = wrongCount
+    }
+
+    /// 처음 푼 답으로 만든다.
+    public init(first attempt: Part5AttemptInfo) {
+        self.init(questionId: attempt.questionId, type: attempt.type, skill: attempt.skill,
+                  firstAt: attempt.answeredAt, firstCorrect: attempt.correct, firstSeconds: attempt.seconds,
+                  lastAt: attempt.answeredAt, lastCorrect: attempt.correct,
+                  lastWrongAt: attempt.correct ? nil : attempt.answeredAt, attempts: 1, wrongCount: attempt.correct ? 0 : 1)
+    }
+
+    /// 답 하나를 더한다 (시간 순서가 뒤섞여 들어와도 처음·마지막을 맞게 고른다).
+    public mutating func add(_ attempt: Part5AttemptInfo) {
+        attempts += 1
+        if !attempt.correct {
+            wrongCount += 1
+            lastWrongAt = max(lastWrongAt ?? .distantPast, attempt.answeredAt)
+        }
+        if attempt.answeredAt < firstAt {
+            firstAt = attempt.answeredAt
+            firstCorrect = attempt.correct
+            firstSeconds = attempt.seconds
+        }
+        if attempt.answeredAt >= lastAt {
+            lastAt = attempt.answeredAt
+            lastCorrect = attempt.correct
+        }
+    }
+
+    /// 답 기록 전체를 문제별 요약으로 묶는다.
+    public static func summarize(_ attempts: [Part5AttemptInfo]) -> [String: Part5QuestionSummary] {
+        var result: [String: Part5QuestionSummary] = [:]
+        for attempt in attempts {
+            if result[attempt.questionId] == nil {
+                result[attempt.questionId] = Part5QuestionSummary(first: attempt)
+            } else {
+                result[attempt.questionId]!.add(attempt)
+            }
+        }
+        return result
+    }
+}
+
 /// 정답률과 평균 시간
 public struct Part5Tally: Sendable, Equatable {
     public var count = 0
@@ -52,25 +122,28 @@ public struct Part5Stats: Sendable, Equatable {
 
     public init() {}
 
-    public static func compute(_ attempts: [Part5AttemptInfo], dayStart: Date) -> Part5Stats {
+    /// 문제별 요약과 오늘 숫자로 계산한다 (앱에서 쓰는 길: 기록 전체를 읽지 않는다).
+    public static func compute<S: Sequence>(summaries: S, today: Part5Tally) -> Part5Stats where S.Element == Part5QuestionSummary {
         var stats = Part5Stats()
-        var firstSeen: [String: Part5AttemptInfo] = [:]
-        for attempt in attempts {
-            if attempt.answeredAt >= dayStart {
-                stats.today.add(correct: attempt.correct, seconds: attempt.seconds)
+        stats.today = today
+        for summary in summaries {
+            stats.firstTry.add(correct: summary.firstCorrect, seconds: summary.firstSeconds)
+            stats.byType[summary.type, default: Part5Tally()].add(correct: summary.firstCorrect, seconds: summary.firstSeconds)
+            if let skill = summary.skill {
+                stats.bySkill[skill, default: Part5Tally()].add(correct: summary.firstCorrect, seconds: summary.firstSeconds)
             }
-            if let existing = firstSeen[attempt.questionId], existing.answeredAt <= attempt.answeredAt { continue }
-            firstSeen[attempt.questionId] = attempt
+            stats.seenCount += 1
         }
-        for attempt in firstSeen.values {
-            stats.firstTry.add(correct: attempt.correct, seconds: attempt.seconds)
-            stats.byType[attempt.type, default: Part5Tally()].add(correct: attempt.correct, seconds: attempt.seconds)
-            if let skill = attempt.skill {
-                stats.bySkill[skill, default: Part5Tally()].add(correct: attempt.correct, seconds: attempt.seconds)
-            }
-        }
-        stats.seenCount = firstSeen.count
         return stats
+    }
+
+    /// 답 기록 전체로 계산한다.
+    public static func compute(_ attempts: [Part5AttemptInfo], dayStart: Date) -> Part5Stats {
+        var today = Part5Tally()
+        for attempt in attempts where attempt.answeredAt >= dayStart {
+            today.add(correct: attempt.correct, seconds: attempt.seconds)
+        }
+        return compute(summaries: Part5QuestionSummary.summarize(attempts).values, today: today)
     }
 }
 

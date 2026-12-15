@@ -32,6 +32,7 @@ final class Part5Library {
     /// 문제 ID → 마지막으로 푼 시각
     @ObservationIgnored private(set) var lastSeen: [String: Date] = [:]
     @ObservationIgnored private var reviewCards: [String: Part5ReviewCard] = [:]
+    @ObservationIgnored private var questionStates: [String: Part5QuestionState] = [:]
     @ObservationIgnored private var container: ModelContainer?
     @ObservationIgnored private var statsDayStart = Date.distantPast
     @ObservationIgnored private let fsrs = Part5Scheduler.makeFSRS()
@@ -46,7 +47,10 @@ final class Part5Library {
         state = .loading
         let start = Perf.now()
         let loaded = await Task.detached(priority: .userInitiated) { () -> Result<Part5Bank, Error> in
-            Result { try Self.loadBank() }
+            let decodeStart = Perf.now()
+            let result = Result { try Self.loadBank() }
+            Perf.log("part5.bank.decode \(Perf.ms(since: decodeStart))ms")
+            return result
         }.value
         switch loaded {
         case .success(let bank):
@@ -62,8 +66,10 @@ final class Part5Library {
             state = .failed("문제 파일을 읽지 못했습니다.\n\(error.localizedDescription)")
             return
         }
+        let storeStart = Perf.now()
         do {
             container = try Part5Schema.makeContainer()
+            Perf.log("part5.store.open \(Perf.ms(since: storeStart))ms")
         } catch {
             logger.error("part5.store를 열지 못했습니다: \(error.localizedDescription, privacy: .public)")
             state = .failed("기록 저장소를 열지 못했습니다.\n\(error.localizedDescription)")
@@ -86,18 +92,26 @@ final class Part5Library {
 
     private var context: ModelContext? { container?.mainContext }
 
-    /// 저장된 기록을 다시 읽어 숫자를 계산한다. 처음 열 때와 날짜가 바뀌었을 때만.
+    /// 저장된 요약을 다시 읽어 숫자를 계산한다. 처음 열 때와 날짜가 바뀌었을 때만.
+    /// 답 기록 전체가 아니라 문제별 요약(최대 문제 수만큼)과 오늘 답만 읽는다.
     private func reload(now: Date = Date()) {
         guard let context else { return }
-        let infos = attemptInfos()
-        var seen: [String: Date] = [:]
-        for attempt in infos {
-            if let previous = seen[attempt.questionId], previous >= attempt.answeredAt { continue }
-            seen[attempt.questionId] = attempt.answeredAt
+        let reloadStart = Perf.now()
+        defer { Perf.log("part5.reload 요약 \(questionStates.count)문제 \(Perf.ms(since: reloadStart))ms") }
+        var states = (try? context.fetch(FetchDescriptor<Part5QuestionState>())) ?? []
+        if states.isEmpty, ((try? context.fetchCount(FetchDescriptor<Part5Attempt>())) ?? 0) > 0 {
+            // 요약 표가 생기기 전에 쌓인 기록: 한 번만 요약을 만든다.
+            for summary in Part5QuestionSummary.summarize(attemptInfos()).values {
+                let model = Part5QuestionState(summary)
+                context.insert(model)
+                states.append(model)
+            }
+            scheduleSave()
         }
-        lastSeen = seen
+        questionStates = Dictionary(states.map { ($0.questionId, $0) }, uniquingKeysWith: { first, _ in first })
+        lastSeen = questionStates.mapValues(\.lastAt)
         statsDayStart = studyDay.start(of: now)
-        stats = Part5Stats.compute(infos, dayStart: statsDayStart)
+        stats = Part5Stats.compute(summaries: questionSummaries(), today: todayTally(since: statsDayStart))
 
         let cards = (try? context.fetch(FetchDescriptor<Part5ReviewCard>())) ?? []
         reviewCards = Dictionary(cards.map { ($0.questionId, $0) }, uniquingKeysWith: { first, _ in first })
@@ -137,8 +151,33 @@ final class Part5Library {
         Part5Picker.nextPractice(in: bank, types: types, skills: skills, lastSeen: lastSeen, skipping: skipping)
     }
 
-    /// 저장된 답 전체 (약점 분석 화면을 열 때만 읽는다)
-    func attemptInfos() -> [Part5AttemptInfo] {
+    /// 문제별 풀이 요약 (약점 분석 화면에서 쓴다, 메모리에 있는 것으로 바로 만든다)
+    func questionSummaries() -> [Part5QuestionSummary] {
+        questionStates.values.map { $0.summary(skill: bank.question($0.questionId)?.skill) }
+    }
+
+    /// 오늘(새벽 4시 이후) 숫자. 답할 때마다 저장해 둔 값을 쓰고(기록 전체를 훑지 않는다),
+    /// 저장된 값이 없을 때만 오늘 답을 읽는다.
+    private func todayTally(since dayStart: Date) -> Part5Tally {
+        if let cached = TodayCache.load(dayStart: dayStart) { return cached }
+        let tally = fetchTodayTally(since: dayStart)
+        TodayCache.save(tally, dayStart: dayStart)
+        return tally
+    }
+
+    private func fetchTodayTally(since dayStart: Date) -> Part5Tally {
+        guard let context else { return Part5Tally() }
+        var descriptor = FetchDescriptor<Part5Attempt>(predicate: #Predicate { $0.answeredAt >= dayStart })
+        descriptor.propertiesToFetch = [\.correct, \.seconds]
+        var tally = Part5Tally()
+        for attempt in (try? context.fetch(descriptor)) ?? [] {
+            tally.add(correct: attempt.correct, seconds: attempt.seconds)
+        }
+        return tally
+    }
+
+    /// 저장된 답 전체 (요약 표를 처음 만들 때만 읽는다)
+    private func attemptInfos() -> [Part5AttemptInfo] {
         guard let context else { return [] }
         var descriptor = FetchDescriptor<Part5Attempt>()
         descriptor.propertiesToFetch = [\.questionId, \.typeRaw, \.correct, \.seconds, \.answeredAt]
@@ -155,7 +194,7 @@ final class Part5Library {
     var weakSpots: [Part5WeakSpot] { Part5Analysis.weakSpots(stats.bySkill) }
 
     func makeTestSet() -> [Part5Question] {
-        Part5Picker.testSet(from: bank, lastSeen: lastSeen)
+        Perf.measure("part5.testSet") { Part5Picker.testSet(from: bank, lastSeen: lastSeen) }
     }
 
     /// 오늘 다시 풀 문제 (일정이 이른 것부터)
@@ -179,11 +218,24 @@ final class Part5Library {
     /// 답 하나를 기록한다. 틀리면 오답 다시 풀기 일정을 잡고, 이미 일정이 있는 문제는 결과에 따라 미룬다.
     func record(_ question: Part5Question, chosen: Int?, seconds: Double, mode: Part5Mode, at now: Date = Date()) {
         guard let context else { return }
+        let recordStart = Perf.now()
+        defer { if mode != .test { Perf.log("part5.record \(Perf.ms(since: recordStart))ms") } }
         // 새벽 4시를 넘겼으면 오늘 숫자를 먼저 새로 센다(이번 답을 넣기 전에).
         if studyDay.start(of: now) != statsDayStart {
             reload(now: now)
         }
         let correct = question.isCorrect(chosen)
+        let info = Part5AttemptInfo(questionId: question.id, type: question.type, correct: correct,
+                                    seconds: seconds, answeredAt: now, skill: question.skill)
+        if let state = questionStates[question.id] {
+            var summary = state.summary(skill: question.skill)
+            summary.add(info)
+            state.apply(summary)
+        } else {
+            let state = Part5QuestionState(Part5QuestionSummary(first: info))
+            context.insert(state)
+            questionStates[question.id] = state
+        }
         context.insert(Part5Attempt(questionId: question.id, type: question.type, answeredAt: now,
                                     chosen: chosen ?? -1, correct: correct, seconds: seconds, mode: mode))
         let existing = reviewCards[question.id]
@@ -206,6 +258,7 @@ final class Part5Library {
             stats.seenCount += 1
         }
         stats.today.add(correct: correct, seconds: seconds)
+        TodayCache.save(stats.today, dayStart: statsDayStart)
         lastSeen[question.id] = now
         dueReviewCount = countDue(now: now)
         scheduleSave()
@@ -248,11 +301,15 @@ final class Part5Library {
         var random = SplitMix64(seed: 2026)
         let weak: [Part5Skill: Double] = [.conjunctiveAdverb: 0.35, .verbVoice: 0.45, .relativeWhose: 0.4, .posAdverb: 0.6]
         let now = Date()
-        for (index, question) in bank.questions.prefix(target).enumerated() {
+        let questions = bank.questions
+        for index in 0..<target {
+            // 문제집보다 많이 넣으면 처음부터 다시 돈다(같은 문제를 여러 번 푼 기록).
+            let question = questions[index % questions.count]
             let rate = question.skill.flatMap { weak[$0] } ?? 0.85
             let correct = Double(random.next() % 1000) / 1000 < rate
             let chosen = correct ? question.answer : (question.answer + 1) % 4
-            let at = now.addingTimeInterval(-Double(target - index) * 3600)
+            // 지난 기록이 오늘 숫자에 섞이지 않게 어제까지 고르게 퍼뜨린다(한 시간에 몇 문제씩).
+            let at = now.addingTimeInterval(-86400 - Double(target - index) * 900)
             let seconds = 8 + Double(random.next() % 25)
             record(question, chosen: chosen, seconds: seconds, mode: .practice, at: at)
             if !correct && random.next() % 2 == 0 {
@@ -308,3 +365,26 @@ struct SplitMix64: RandomNumberGenerator {
     }
 }
 #endif
+
+/// 오늘 푼 수·맞힌 수·시간 (UserDefaults). 날짜(새벽 4시 기준)가 바뀌면 쓰지 않는다.
+private enum TodayCache {
+    private static let key = "part5Today"
+
+    static func load(dayStart: Date) -> Part5Tally? {
+        guard let values = UserDefaults.standard.dictionary(forKey: key),
+              let day = values["day"] as? Double, day == dayStart.timeIntervalSince1970,
+              let count = values["count"] as? Int, let correct = values["correct"] as? Int,
+              let seconds = values["seconds"] as? Double else { return nil }
+        var tally = Part5Tally()
+        tally.count = count
+        tally.correct = correct
+        tally.totalSeconds = seconds
+        return tally
+    }
+
+    static func save(_ tally: Part5Tally, dayStart: Date) {
+        UserDefaults.standard.set(
+            ["day": dayStart.timeIntervalSince1970, "count": tally.count, "correct": tally.correct, "seconds": tally.totalSeconds],
+            forKey: key)
+    }
+}

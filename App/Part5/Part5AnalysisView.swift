@@ -4,8 +4,8 @@ import ToeicKit
 /// 약점 분석: 세부 유형별 정답률, 약한 곳과 풀이 요령, 또 틀린 문제, 아직 못 맞힌 어휘
 struct Part5AnalysisView: View {
     @State private var library = Part5Library.shared
-    /// 화면을 열 때 한 번 읽는다 (또 틀린 문제·최근 정답률 계산용)
-    @State private var attempts: [Part5AttemptInfo]?
+    /// 화면을 열 때 한 번 만든다 (또 틀린 문제·최근 정답률 계산용, 문제마다 한 줄)
+    @State private var summaries: [Part5QuestionSummary]?
 
     var body: some View {
         List {
@@ -16,16 +16,20 @@ struct Part5AnalysisView: View {
             ForEach(Part5Type.allCases, id: \.self) { type in
                 skillSection(type)
             }
-            if let attempts {
-                missesSection(attempts)
-                vocabSection(attempts)
+            if let summaries {
+                missesSection(summaries)
+                vocabSection(summaries)
             }
         }
         .navigationTitle("약점 분석")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .task {
-            if attempts == nil { attempts = library.attemptInfos() }
+            guard summaries == nil else { return }
+            let start = Perf.now()
+            summaries = library.questionSummaries()
+            Perf.log("part5.analysis.summaries \(summaries?.count ?? 0)문제 \(Perf.ms(since: start))ms")
+            FrameProbe.log("part5.analysis", since: start)
         }
     }
 
@@ -33,7 +37,7 @@ struct Part5AnalysisView: View {
 
     private var summary: some View {
         let overall = library.stats.firstTry
-        let recent = attempts.map { Part5Analysis.recentFirstTries($0) }
+        let recent = summaries.map { Part5Analysis.recentFirstTries($0) }
         let seconds = overall.averageSeconds
         return HStack(spacing: 0) {
             column(value: Part5Format.percent(overall.accuracy), label: "처음 푼 정답률")
@@ -187,7 +191,6 @@ struct Part5AnalysisView: View {
                 // 적게 푼 유형은 아직 판단하기 이르므로 회색으로 보여준다.
                 let measured = tally.count >= Part5Analysis.minimumAttempts
                 AccuracyBar(value: tally.accuracy ?? 0, color: measured ? Self.color(tally.accuracy) : Color(.systemGray3))
-                    .frame(width: 56, height: 6)
                 Text(Part5Format.percent(tally.accuracy))
                     .font(.subheadline.weight(.semibold).monospacedDigit())
                     .foregroundStyle(measured ? Self.color(tally.accuracy) : Color.secondary)
@@ -213,10 +216,10 @@ struct Part5AnalysisView: View {
     // MARK: 또 틀린 문제·못 맞힌 어휘
 
     @ViewBuilder
-    private func missesSection(_ attempts: [Part5AttemptInfo]) -> some View {
-        let ids = Part5Analysis.repeatedMisses(attempts, limit: 10)
+    private func missesSection(_ summaries: [Part5QuestionSummary]) -> some View {
+        let ids = Part5Analysis.repeatedMisses(summaries, limit: 10)
         if !ids.isEmpty {
-            let wrongCounts = Dictionary(attempts.filter { !$0.correct }.map { ($0.questionId, 1) }, uniquingKeysWith: +)
+            let wrongCounts = Dictionary(summaries.map { ($0.questionId, $0.wrongCount) }, uniquingKeysWith: { first, _ in first })
             Section {
                 ForEach(ids, id: \.self) { id in
                     if let question = library.bank.question(id) {
@@ -241,8 +244,8 @@ struct Part5AnalysisView: View {
     }
 
     @ViewBuilder
-    private func vocabSection(_ attempts: [Part5AttemptInfo]) -> some View {
-        let ids = Part5Analysis.unresolvedMisses(attempts, type: .vocab, limit: 30)
+    private func vocabSection(_ summaries: [Part5QuestionSummary]) -> some View {
+        let ids = Part5Analysis.unresolvedMisses(summaries, type: .vocab, limit: 30)
         if !ids.isEmpty {
             Section {
                 ForEach(ids, id: \.self) { id in
@@ -268,19 +271,19 @@ struct Part5AnalysisView: View {
     }
 }
 
-/// 정답률 막대
+/// 정답률 막대 (폭이 정해져 있어서 GeometryReader 없이 그린다)
 private struct AccuracyBar: View {
+    static let width: CGFloat = 56
     let value: Double
     let color: Color
 
     var body: some View {
-        GeometryReader { proxy in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color(.systemFill))
-                Capsule().fill(color == .primary ? Color.accentColor : color)
-                    .frame(width: proxy.size.width * min(max(value, 0), 1))
-            }
+        ZStack(alignment: .leading) {
+            Capsule().fill(Color(.systemFill))
+            Capsule().fill(color == .primary ? Color.accentColor : color)
+                .frame(width: Self.width * min(max(value, 0), 1))
         }
+        .frame(width: Self.width, height: 6)
         .accessibilityHidden(true)
     }
 }

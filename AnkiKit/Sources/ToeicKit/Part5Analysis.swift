@@ -45,44 +45,31 @@ public enum Part5Analysis {
     }
 
     /// 두 번 이상 틀린 문제 ID (마지막으로 틀린 때가 최근인 것부터)
-    public static func repeatedMisses(_ attempts: [Part5AttemptInfo], minimumWrong: Int = 2, limit: Int = 20) -> [String] {
-        var wrong: [String: (count: Int, last: Date)] = [:]
-        for attempt in attempts where !attempt.correct {
-            let current = wrong[attempt.questionId]
-            wrong[attempt.questionId] = ((current?.count ?? 0) + 1, max(current?.last ?? .distantPast, attempt.answeredAt))
-        }
-        return wrong
-            .filter { $0.value.count >= minimumWrong }
-            .sorted { $0.value.last != $1.value.last ? $0.value.last > $1.value.last : $0.key < $1.key }
+    public static func repeatedMisses<S: Sequence>(_ summaries: S, minimumWrong: Int = 2, limit: Int = 20) -> [String]
+    where S.Element == Part5QuestionSummary {
+        summaries
+            .filter { $0.wrongCount >= minimumWrong }
+            .sorted { ($0.lastWrongAt ?? .distantPast, $1.questionId) > ($1.lastWrongAt ?? .distantPast, $0.questionId) }
             .prefix(limit)
-            .map(\.key)
+            .map(\.questionId)
     }
 
     /// 마지막 답이 틀린 문제 ID (아직 못 맞힌 문제, 최근 것부터). type을 주면 그 유형만.
-    public static func unresolvedMisses(_ attempts: [Part5AttemptInfo], type: Part5Type? = nil, limit: Int = 30) -> [String] {
-        var latest: [String: Part5AttemptInfo] = [:]
-        for attempt in attempts {
-            if let type, attempt.type != type { continue }
-            if let current = latest[attempt.questionId], current.answeredAt > attempt.answeredAt { continue }
-            latest[attempt.questionId] = attempt
-        }
-        return latest.values
-            .filter { !$0.correct }
-            .sorted { $0.answeredAt != $1.answeredAt ? $0.answeredAt > $1.answeredAt : $0.questionId < $1.questionId }
+    public static func unresolvedMisses<S: Sequence>(_ summaries: S, type: Part5Type? = nil, limit: Int = 30) -> [String]
+    where S.Element == Part5QuestionSummary {
+        summaries
+            .filter { !$0.lastCorrect && (type == nil || $0.type == type) }
+            .sorted { ($0.lastAt, $1.questionId) > ($1.lastAt, $0.questionId) }
             .prefix(limit)
             .map(\.questionId)
     }
 
     /// 처음 푼 답 중 최근 `count`개의 정답률·시간 (요즘 실력)
-    public static func recentFirstTries(_ attempts: [Part5AttemptInfo], count: Int = 50) -> Part5Tally {
-        var first: [String: Part5AttemptInfo] = [:]
-        for attempt in attempts {
-            if let current = first[attempt.questionId], current.answeredAt <= attempt.answeredAt { continue }
-            first[attempt.questionId] = attempt
-        }
+    public static func recentFirstTries<S: Sequence>(_ summaries: S, count: Int = 50) -> Part5Tally
+    where S.Element == Part5QuestionSummary {
         var tally = Part5Tally()
-        for attempt in first.values.sorted(by: { $0.answeredAt > $1.answeredAt }).prefix(count) {
-            tally.add(correct: attempt.correct, seconds: attempt.seconds)
+        for summary in summaries.sorted(by: { $0.firstAt > $1.firstAt }).prefix(count) {
+            tally.add(correct: summary.firstCorrect, seconds: summary.firstSeconds)
         }
         return tally
     }

@@ -56,6 +56,8 @@ xcodebuild -project Flashcards.xcodeproj -scheme Flashcards \
 | `-part5DayOffset <일>` | 오답 다시 풀기 날짜만 며칠 뒤로 옮겨 계산한다 (오늘 틀린 문제를 바로 다시 풀어 보기) |
 | `-part5SeedAttempts <수>` | Part 5 기록이 그보다 적으면 지난 며칠 동안 푼 것처럼 가짜 기록을 넣는다 (약점 분석 화면 확인용, 접속부사·수동태·whose·부사 자리를 일부러 약하게) |
 | `-part5Route analysis` | 약점 분석 화면을 바로 연다 |
+| `-part5RouteAfter <초>` | Part 5 홈을 그만큼 보여 준 뒤 `-part5Route` 화면을 연다 (사람이 누르는 것처럼, 속도 측정용) |
+| `-part5AutoAnswer <수>` | 연습에서 그만큼 자동으로 풀고 넘긴다. 실전에서는 30문제를 자동으로 고르고 제출한다 (속도 측정용) |
 
 실기기에서는 `xcrun devicectl device process launch --console --device <기기> com.mark.projectc.flashcards -- <인자…>`로 넘긴다 (`--` 뒤에).
 
@@ -69,8 +71,21 @@ Debug 빌드는 콘솔에 `PERF …` 줄을 남긴다. Release 빌드는 `-perfL
 - `showAnswer → shown`: "정답 보기"부터 뒷면이 들어갈 때까지
 - `queue.build`, `card.prepare`, `context.save`, `deckList.reload`, `cache.preload`, `webView.create`: 구간별 시간
 - `notifications unchanged`: 알림이 지난번과 같아서 다시 예약하지 않음
+- Part 5: `part5.bank.decode`(문제 파일, 백그라운드), `part5.store.open`, `part5.reload`(요약 읽기), `part5.load`(탭을 눌러 준비될 때까지), `part5.record`(답 기록), `part5.testSet`
+- `… → frame Nms, 최대 간격 Mms` (`FrameProbe`): 누른 뒤 0.4초 동안 프레임 사이가 가장 길게 벌어진 시간. 60Hz에서 17ms 근처면 끊김이 없다. 시뮬레이터는 아무것도 안 할 때도 17~33ms가 찍히니(`part5.idle`) 그보다 큰 값만 본다.
 
 Instruments의 Points of Interest에도 같은 구간이 찍힌다(Release 빌드 포함).
+
+Part 5 (2026-12-15, iPhone 12 시뮬레이터, 최적화 빌드, 답 기록 5,800개):
+
+| | 시간 |
+|---|---|
+| Part 5 탭 처음 열기 (문제 파일 + 기록 읽기) | 준비 85~100ms, 화면까지 약 175~200ms |
+| 답 누르기 → 채점·해설 / 다음 문제 | 최대 간격 평균 36ms / 32ms (아무것도 안 할 때 30ms) |
+| 실전 시작 / 제출 | 약 110ms / 약 85ms (문제 고르기 3ms) |
+| 약점 분석 열기 | 약 105~130ms (요약 계산 7~10ms) |
+| 가만히 있을 때 CPU | 0%, 실전 타이머가 도는 동안 0.5% |
+| 메모리 (단어 탭 → Part 5 → 실전·분석까지) | 28MB → 36MB → 46MB |
 
 iPhone 12 시뮬레이터(Debug)의 2026-12-15 측정에서 덱 목록은 약 375ms에 준비됐다. 실행 직후 덱을 열었을 때 첫 카드는 611ms, 덱 목록에서 2초 기다렸다 열면 82ms였다. 실행 직후 진입과 웹뷰 준비 후 진입은 각각 같은 조건끼리 비교한다.
 
@@ -81,6 +96,7 @@ iPhone 12 시뮬레이터(Debug)의 2026-12-15 측정에서 덱 목록은 약 37
 - 공부 중에는 덱 목록·배지를 다시 계산하지 않는다. 공부 화면을 떠날 때 한 번 한다. 배지는 덱 목록을 계산하면서 구한 값으로, 바뀌었을 때만 시스템에 알린다.
 - 주기적으로 깨어나는 타이머를 두지 않는다. 대기·새벽 4시 갱신은 그 시각까지 한 번 잠드는 `.task`로 하고, 대기 화면의 "N분 후"만 그 화면이 떠 있을 때 1분마다 다시 그린다.
 - 알림은 예약할 내용이 지난번과 같으면 지우고 다시 넣지 않는다. 앞으로 돌아올 때만(백그라운드 → 앞) 숫자를 다시 계산한다(알림 센터를 내렸다 올리는 것은 제외).
+- Part 5는 탭을 처음 누를 때만 읽는다. 답 기록(`Part5Attempt`)은 쌓이기만 하고 다시 읽지 않는다. 화면 숫자는 문제마다 한 줄인 요약(`Part5QuestionState`, 최대 문제 수만큼)과 UserDefaults의 오늘 숫자로 계산하고, 답할 때마다 메모리와 요약 한 줄만 고친다. 그래서 기록이 몇만 개가 돼도 여는 시간이 늘지 않는다(요약이 없을 때만 기록 전체로 한 번 만든다).
 - 예문 파일은 공부 화면을 열 때 백그라운드에서 읽고, 정답을 열 때 붙인다. 오디오 세션은 발음이나 예문을 재생할 때 메인 스레드 밖에서 켜고, 재생이 끝나거나 중단되면 끈다.
 
 ### 예문·동의어

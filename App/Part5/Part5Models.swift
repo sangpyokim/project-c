@@ -30,6 +30,53 @@ final class Part5Attempt {
     }
 }
 
+/// 문제 하나의 풀이 요약 (문제마다 한 줄). 답이 몇만 개 쌓여도 Part 5 탭을 열 때는 이것만 읽는다.
+@Model
+final class Part5QuestionState {
+    @Attribute(.unique) var questionId: String
+    var typeRaw: String
+    var firstAt: Date
+    var firstCorrect: Bool
+    var firstSeconds: Double
+    var lastAt: Date
+    var lastCorrect: Bool
+    var lastWrongAt: Date?
+    var attempts: Int
+    var wrongCount: Int
+
+    init(_ summary: Part5QuestionSummary) {
+        questionId = summary.questionId
+        typeRaw = summary.type.rawValue
+        firstAt = summary.firstAt
+        firstCorrect = summary.firstCorrect
+        firstSeconds = summary.firstSeconds
+        lastAt = summary.lastAt
+        lastCorrect = summary.lastCorrect
+        lastWrongAt = summary.lastWrongAt
+        attempts = summary.attempts
+        wrongCount = summary.wrongCount
+    }
+
+    /// 세부 유형은 문제 파일 쪽 값을 쓴다 (나중에 분류를 고쳐도 기록에 바로 반영되게).
+    func summary(skill: Part5Skill?) -> Part5QuestionSummary {
+        Part5QuestionSummary(
+            questionId: questionId, type: Part5Type(rawValue: typeRaw) ?? .vocab, skill: skill,
+            firstAt: firstAt, firstCorrect: firstCorrect, firstSeconds: firstSeconds,
+            lastAt: lastAt, lastCorrect: lastCorrect, lastWrongAt: lastWrongAt, attempts: attempts, wrongCount: wrongCount)
+    }
+
+    func apply(_ summary: Part5QuestionSummary) {
+        firstAt = summary.firstAt
+        firstCorrect = summary.firstCorrect
+        firstSeconds = summary.firstSeconds
+        lastAt = summary.lastAt
+        lastCorrect = summary.lastCorrect
+        lastWrongAt = summary.lastWrongAt
+        attempts = summary.attempts
+        wrongCount = summary.wrongCount
+    }
+}
+
 /// 틀린 문제의 다시 풀기 일정 (FSRS)
 @Model
 final class Part5ReviewCard {
@@ -103,7 +150,7 @@ enum Part5Mode: String, Hashable {
 }
 
 enum Part5Schema {
-    static let models: [any PersistentModel.Type] = [Part5Attempt.self, Part5ReviewCard.self, Part5TestRecord.self]
+    static let models: [any PersistentModel.Type] = [Part5Attempt.self, Part5QuestionState.self, Part5ReviewCard.self, Part5TestRecord.self]
 
     static func makeContainer(inMemory: Bool = false) throws -> ModelContainer {
         let schema = Schema(models)
