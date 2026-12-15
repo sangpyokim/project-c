@@ -35,6 +35,8 @@ final class ImportController {
     ///   - removeOriginal: "열기"/AirDrop으로 Documents/Inbox에 복사된 파일이면 끝나고 지운다.
     func importFile(at url: URL, securityScoped: Bool, removeOriginal: Bool = false) {
         guard !isRunning else { return }
+        // 가져오기 도중에 앱이 꺼져도 예전 카드 목록(스냅숏)을 쓰지 않게 먼저 비운다.
+        QueueCardCache.shared.invalidate()
         phase = .running
         progress = 0
         message = "파일을 준비하는 중…"

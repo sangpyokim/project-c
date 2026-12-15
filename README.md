@@ -70,11 +70,14 @@ Debug 빌드는 콘솔에 `PERF …` 줄을 남긴다. Release 빌드는 `-perfL
 - `answer → shown 12ms`: 답 버튼을 누르고 다음 카드가 웹뷰에 들어갈 때까지
 - `showAnswer → shown`: "정답 보기"부터 뒷면이 들어갈 때까지
 - `queue.build`, `card.prepare`, `context.save`, `deckList.reload`, `cache.preload`, `webView.create`: 구간별 시간
+- `cache.snapshot N장 Mms`: 저장해 둔 카드 목록 파일을 썼다. `cache.snapshot 저장소와 다름`이면 파일을 버리고 저장소에서 읽었다(`cache.preload`)
 - `notifications unchanged`: 알림이 지난번과 같아서 다시 예약하지 않음
 - Part 5: `part5.bank.decode`(문제 파일, 백그라운드), `part5.store.open`, `part5.reload`(요약 읽기), `part5.load`(탭을 눌러 준비될 때까지), `part5.record`(답 기록), `part5.testSet`
 - `… → frame Nms, 최대 간격 Mms` (`FrameProbe`): 누른 뒤 0.4초 동안 프레임 사이가 가장 길게 벌어진 시간. 60Hz에서 17ms 근처면 끊김이 없다. 시뮬레이터는 아무것도 안 할 때도 17~33ms가 찍히니(`part5.idle`) 그보다 큰 값만 본다.
 
 Instruments의 Points of Interest에도 같은 구간이 찍힌다(Release 빌드 포함).
+
+실기기 iPhone 12 (iOS 18.7, Release, 2026-12-15): 앱 실행 → 덱 목록 숫자까지 539~555ms였다. 저장소에서 카드 3155장을 읽는 데 467~479ms가 걸리고, 덱 목록이 그걸 약 390ms 기다렸기 때문이다(시뮬레이터는 같은 읽기가 약 95ms라 드러나지 않았다). 카드 목록 파일을 쓰게 한 뒤 150~154ms다(파일 읽기와 확인 8~14ms).
 
 Part 5 (2026-12-15, iPhone 12 시뮬레이터, 최적화 빌드, 답 기록 5,800개):
 
@@ -90,7 +93,7 @@ Part 5 (2026-12-15, iPhone 12 시뮬레이터, 최적화 빌드, 답 기록 5,80
 iPhone 12 시뮬레이터(Debug)의 2026-12-15 측정에서 덱 목록은 약 375ms에 준비됐다. 실행 직후 덱을 열었을 때 첫 카드는 611ms, 덱 목록에서 2초 기다렸다 열면 82ms였다. 실행 직후 진입과 웹뷰 준비 후 진입은 각각 같은 조건끼리 비교한다.
 
 빠르고 배터리를 덜 쓰는 이유(바꿀 때 지킬 것):
-- 카드 목록은 `QueueCardCache`가 메모리에 들고 있다. 카드 일정을 바꾸는 코드를 새로 넣으면 캐시를 고치거나(`update`) 비워야(`invalidate`) 한다. 앱을 켜면 저장소를 연 직후 백그라운드에서 읽기 시작한다(`preload`).
+- 카드 목록은 `QueueCardCache`가 메모리에 들고 있다. 카드 일정을 바꾸는 코드를 새로 넣으면 캐시를 고치거나(`update`) 비워야(`invalidate`) 한다. 앱을 켜면 저장소를 연 직후 백그라운드에서 읽기 시작한다(`preload`). 앱이 백그라운드로 갈 때는 카드 목록을 `Caches/QueueCards.snapshot`(약 100KB)에 쓰고, 다음 실행 때 저장소의 카드 수와 가장 최근 복습 시각(`lastReview`)이 파일과 같으면 저장소 대신 그 파일을 읽는다. 그래서 카드 일정을 바꾸는 새 경로를 넣을 때는 `lastReview`도 바꾸거나(답하기), 캐시를 비워야(`invalidate()`, 가져오기) 한다. 되돌리기 뒤에는 파일을 지운다.
 - 카드 웹뷰는 앱 전체에 하나(`CardWebHost`)다. 덱 목록이 뜬 뒤 미리 만들어 두고 공부 화면마다 다시 쓴다. 셸 문서를 한 번만 열고 JavaScript로 내용만 바꾼다(`CardRenderer.shellDocument`).
 - 저장, 다음 카드 렌더링, 다음 소리 미리 열기는 카드가 화면에 뜬 뒤에 한다(`ReviewSession.cardDidAppear`).
 - 공부 중에는 덱 목록·배지를 다시 계산하지 않는다. 공부 화면을 떠날 때 한 번 한다. 배지는 덱 목록을 계산하면서 구한 값으로, 바뀌었을 때만 시스템에 알린다.

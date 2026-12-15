@@ -71,6 +71,8 @@ struct FlashcardsApp: App {
                 }
             case .background:
                 returningFromBackground = true
+                // 다음 실행 때 저장소 대신 읽을 카드 목록 파일 (바뀐 게 있을 때만 쓴다)
+                QueueCardCache.shared.saveSnapshotIfNeeded()
                 // 앱이 백그라운드로 갈 때
                 rescheduleInBackground()
             default:
@@ -257,6 +259,7 @@ struct FlashcardsApp: App {
                 try? fileManager.removeItem(at: item)
             }
         }
+        QueueCardSnapshotFile.delete()
     }
     #endif
 }

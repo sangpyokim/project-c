@@ -406,7 +406,7 @@ final class ReviewSession {
             try context.delete(model: ReviewRecord.self, where: #Predicate { $0.id == recordId })
             try context.save()
             reviewedCount = max(0, reviewedCount - 1)
-            QueueCardCache.shared.update(card)
+            QueueCardCache.shared.update(card, undone: true)
 
             let now = Date()
             if let current = snapshot, current.dayStart == studyDay.start(of: now) {
