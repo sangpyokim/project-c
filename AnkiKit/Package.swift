@@ -6,6 +6,7 @@ let package = Package(
     platforms: [.iOS(.v17), .macOS(.v14)],
     products: [
         .library(name: "AnkiKit", targets: ["AnkiKit"]),
+        .library(name: "ToeicKit", targets: ["ToeicKit"]),
     ],
     dependencies: [
         .package(url: "https://github.com/open-spaced-repetition/swift-fsrs", from: "6.0.0"),
@@ -19,6 +20,20 @@ let package = Package(
                 .product(name: "FSRS", package: "swift-fsrs"),
                 .product(name: "ZIPFoundation", package: "ZIPFoundation"),
                 .product(name: "libzstd", package: "zstd"),
+            ]
+        ),
+        // 토익 문제 풀이 로직 (문제집, 문제 고르기, 오답 복습 일정, 기록 집계). 화면 없는 순수 로직.
+        .target(
+            name: "ToeicKit",
+            dependencies: [
+                .product(name: "FSRS", package: "swift-fsrs"),
+            ]
+        ),
+        .testTarget(
+            name: "ToeicKitTests",
+            dependencies: [
+                "ToeicKit",
+                .product(name: "FSRS", package: "swift-fsrs"),
             ]
         ),
         .testTarget(

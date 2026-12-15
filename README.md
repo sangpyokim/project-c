@@ -1,6 +1,7 @@
 # 플래시카드 (개인용 iPhone 앱)
 
 Anki `.apkg` 덱을 가져와 FSRS-6으로 복습하고, 정해진 시각에 복습 알림을 보내는 개인용 앱.
+아래 탭의 "Part 5"에서는 토익 Part 5 문제를 풀 수 있다(연습, 실전 30문제, 오답 다시 풀기, 유형별 풀기).
 
 ## 구조
 
@@ -9,6 +10,10 @@ Anki `.apkg` 덱을 가져와 FSRS-6으로 복습하고, 정해진 시각에 복
 | `AnkiKit/` | UI 없는 순수 로직 (Swift Package, iOS 17 / macOS 14). apkg 파서(신형/구형), 템플릿 렌더러, revlog → FSRS 상태 재구성, 재가져오기 병합, 덱별 한도 큐, 알림 계획 |
 | `App/` | 앱 타깃. SwiftData 모델, 화면, 가져오기, 복습 세션, 소리, 알림, 설정 |
 | `App/Resources/NoteExtras.json` | ETS(DAY) 노트 3155개의 예문·해석·동의어 (아래 "예문·동의어") |
+| `AnkiKit/Sources/ToeicKit/` | 토익 문제 풀이 로직 (같은 Swift Package의 다른 모듈). 문제집 읽기, 연습·실전 문제 고르기, 오답 다시 풀기 일정(FSRS), 기록 집계 |
+| `App/Part5/` | Part 5 탭 화면과 풀이 기록 저장 |
+| `App/Resources/Part5Questions.json` | Part 5 문제 1,574개 (아래 "Part 5") |
+| `Tools/part5/` | Part 5 문제 만들기 도구 (명세, 서브 에이전트용 지시문, 검사기, 합치기) |
 | `project.yml` | XcodeGen 설정. `Flashcards.xcodeproj`는 여기서 생성한다(git에 넣지 않음) |
 
 - 번들 ID: `com.mark.projectc.flashcards` (바꾸지 말 것 — 바꾸면 재설치 때 데이터가 사라진다)
@@ -17,7 +22,7 @@ Anki `.apkg` 덱을 가져와 FSRS-6으로 복습하고, 정해진 시각에 복
 ## 빌드와 테스트
 
 ```sh
-# AnkiKit 유닛 테스트 (시뮬레이터 필요 없음, 루트에 ETS(DAY).apkg가 있으면 통합 테스트도 돈다)
+# AnkiKit·ToeicKit 유닛 테스트 (시뮬레이터 필요 없음, 루트에 ETS(DAY).apkg가 있으면 통합 테스트도 돈다)
 cd AnkiKit && swift test
 
 # Xcode 프로젝트 생성 (project.yml을 바꿨거나 파일을 추가했을 때)
@@ -45,6 +50,10 @@ xcodebuild -project Flashcards.xcodeproj -scheme Flashcards \
 | `-setDeckNewLimit "ETS(DAY)=70"` / `-setDeckReviewLimit "<덱>=<수\|default>"` | 덱별 하루 한도를 저장한다 |
 | `-printSettings YES` | 현재 설정, 덱 한도, 오늘 공부 요약을 콘솔에 출력 |
 | `-forceNote <노트 ID>` | 첫 카드로 그 노트의 카드를 보여준다 (`-openDeck`과 함께, 화면 확인용) |
+| `-openTab part5` | Part 5 탭으로 시작한다 |
+| `-part5Route practice\|test\|review\|<유형>` | Part 5 탭에서 그 화면을 바로 연다 (유형: `vocab`, `pos`, `verb` …) |
+| `-part5TestSize <수>` | 실전 문제 수를 줄인다 (제출 흐름 확인용) |
+| `-part5DayOffset <일>` | 오답 다시 풀기 날짜만 며칠 뒤로 옮겨 계산한다 (오늘 틀린 문제를 바로 다시 풀어 보기) |
 
 실기기에서는 `xcrun devicectl device process launch --console --device <기기> com.mark.projectc.flashcards -- <인자…>`로 넘긴다 (`--` 뒤에).
 
@@ -82,6 +91,34 @@ iPhone 12 시뮬레이터(Debug)의 2026-12-15 측정에서 덱 목록은 약 37
 - 예문 옆 스피커는 기기의 영어 음성으로 읽는다(오프라인). 설정 › 손쉬운 사용 › 읽기 및 말하기 › 음성 › 영어에서 "향상된" 음성을 받으면 그걸 쓴다.
 - 설정 › 카드 › "예문·동의어 보기"로 끌 수 있다.
 - 공부 화면을 열면 백그라운드에서 미리 읽는다(약 1MB, 시뮬레이터 Debug에서 15~20ms).
+
+### Part 5
+
+토익 Part 5(단문 빈칸 채우기) 문제 1,574개가 `App/Resources/Part5Questions.json`에 들어 있다(2026-12, Claude 서브 에이전트로 생성·검증). 실제 기출이 아니라 출제 유형에 맞춰 새로 만든 문제다.
+
+- **유형**: 어휘 636 · 품사 395 · 동사(시제·태·수일치) 128 · 준동사 99 · 대명사 79 · 전치사·접속사 138 · 관계사 49 · 비교 50. 어휘 문제의 정답은 ETS(DAY) 단어장 단어이고, `noteId`로 그 노트를 가리킨다.
+- **형식**: `{"id": "g03-017", "type": "pos", "sentence": "… ------- …", "choices": [4개], "answer": 0~3, "ko": "해석", "explanation": "해설", "notes": [보기별 설명 4개], "noteId": 어휘만}`. 정답 위치는 A~D에 고르게 나뉘어 있다.
+- **만든 방법**: 배경 주제(인사, 물류, 호텔 …)를 나눈 생성 에이전트 10개가 160문제씩 만들고 `Tools/part5/validate.py`로 형식을 검사했다. 그다음 정답을 모르는 검증 에이전트 5개가 전부 직접 풀었다. 검증 답은 1,600문제 모두 정답과 같았고, 정답이 둘 이상 되거나 문장이 어색하다고 지적된 문제와 문두 `Since`를 `because`로도 읽을 수 있는 시제 문제 26개를 뺐다.
+- **알려진 한계**: 어휘 문제 오답 중 일부(fragile, stroll 같은 단어)가 여러 문제에 반복되고, 실제 시험보다 쉽게 걸러진다. 난이도는 실제 시험만큼 정확하지 않으니 실전 감각은 ETS 공식 문제집으로 가끔 확인한다.
+- **기록**: 풀이 기록은 단어장 저장소와 다른 파일(`Application Support/part5.store`)에 둔다. Part 5 때문에 단어장 기록이 바뀌거나 이전될 일이 없다.
+- **풀기 방식**
+  - 연습: 안 푼 문제를 파일 순서대로 낸다. 다 풀면 가장 오래전에 푼 문제부터 다시 낸다.
+  - 실전: 어휘 11 · 품사 8 · 동사 3 · 전치사·접속사 3 · 준동사 2 · 대명사·관계사·비교 1씩, 안 푼 문제로 30개를 섞어 낸다. 10분이 지나면 "시간 초과"로 바뀌고, 안 푼 문제는 틀린 것으로 채점한다.
+  - 오답 다시 풀기: 틀린 문제는 FSRS(학습 단계 없이 날짜 단위, 최대 365일)로 다음 날쯤 다시 나오고, 맞히면 간격이 늘어난다.
+- **속도**: Part 5 탭을 처음 누를 때 문제 파일(870KB)을 백그라운드에서 읽는다(시뮬레이터 Release 56ms). 앱을 켤 때는 읽지 않는다. 화면은 웹뷰 없이 SwiftUI 기본 글자와 버튼만 쓴다.
+
+문제를 더 만들려면 (`build/part5/`는 git에 넣지 않는 작업 폴더):
+
+```sh
+python3 -I Tools/part5/make_specs.py 5        # 다음 묶음(g11~g15) 명세, 안 쓴 단어장 단어로
+# 묶음마다 서브 에이전트에게: "Tools/part5/GENERATOR.md를 읽고 {CHUNK}=g11로 따라 하라"
+python3 -I Tools/part5/validate.py --final build/part5/out/g*-p*.json
+python3 -I Tools/part5/prepare.py 5           # 새 문제 보기 섞기 + 정답 뺀 검증 파일 blind/b01~05
+# 묶음마다 서브 에이전트에게: "Tools/part5/VERIFIER.md를 읽고 {N}=01로 따라 하라"
+python3 -I Tools/part5/merge.py               # 검증 통과한 문제만 앱 파일에 추가 (뺀 문제는 build/part5/rejected.json)
+```
+
+이미 앱에 들어간 문제의 보기 순서는 바꾸지 않는다(실전 기록에 고른 보기 번호가 남아 있어서). 직접 고치거나 빼려면 `build/part5/fixes.json`에 넣고 `merge.py`를 다시 돌린다.
 
 ## 실기기 설치 (무료 Apple ID)
 
@@ -150,6 +187,13 @@ Tools/install-iphone.sh --debug    # Debug 빌드 (PERF 로그, 디버그 실행
 - [ ] 설정 › 알림 시각을 지금부터 2~3분 뒤로 바꾸고 홈으로 나간다 → 그 시각에 "오늘의 복습 / 복습 N장 · 새 카드 M장" 알림이 오고 아이콘 배지가 바뀐다 (확인 후 오전 9시로 되돌리기)
 - [ ] 새 카드를 "알맞음"으로 답하고 바로 홈으로 나가면 약 10분 뒤 "학습 중인 카드" 알림이 온다
 - [ ] 앱을 열면 배지가 지금 볼 수 있는 카드 수와 같다
+
+### Part 5
+- [ ] 아래 탭에 "단어"와 "Part 5"가 있고, 카드 공부 화면과 Part 5 문제 화면에서는 탭이 숨는다
+- [ ] Part 5 › 연습: 보기를 누르면 바로 정답(초록)·오답(빨강), 보기별 뜻, 해석, 해설이 나오고 "다음 문제"로 넘어간다
+- [ ] 실전 30문제: 고르면 다음 문제로 넘어가고, 이전으로 돌아가 바꿀 수 있다. 남은 시간이 줄고, 제출하면 점수·유형별 결과가 나온다. 문제를 누르면 해설을 본다
+- [ ] 틀린 문제는 다음 날 "오답 다시 풀기"에 나온다
+- [ ] 앱을 껐다 켜도 오늘 푼 문제 수, 유형별 정답률, 실전 기록이 남아 있다
 
 ### 재가져오기
 - [ ] 몇 장 공부한 뒤 같은 파일을 다시 AirDrop → "새로 추가한 카드 0장 / 학습 상태를 유지한 카드 3155장", 공부한 카드의 일정과 덱 옵션이 그대로다

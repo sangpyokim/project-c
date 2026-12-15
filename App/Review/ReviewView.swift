@@ -29,6 +29,7 @@ struct ReviewView: View {
         }
         .navigationTitle(session?.deckName ?? "")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button {

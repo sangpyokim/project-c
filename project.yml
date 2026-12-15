@@ -30,6 +30,8 @@ targets:
     dependencies:
       - package: AnkiKit
         product: AnkiKit
+      - package: AnkiKit
+        product: ToeicKit
       - package: swift-fsrs
         product: FSRS
     settings:

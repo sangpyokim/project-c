@@ -37,7 +37,7 @@ struct FlashcardsApp: App {
 
     var body: some Scene {
         WindowGroup {
-            DeckListView()
+            RootTabView()
                 .environment(importer)
                 .environment(events)
                 .onOpenURL { url in
@@ -116,6 +116,7 @@ struct FlashcardsApp: App {
     /// -setDeckNewLimit "ETS(DAY)=70;ETS(DAY)::03.만점=default" : 덱별 하루 새 카드 수 저장
     /// -setDeckReviewLimit "<덱 이름>=<수|default>" : 덱별 하루 복습 수 저장
     /// -printSettings YES      : 현재 설정·덱 한도·오늘 공부 요약을 콘솔에 출력
+    /// -openTab part5          : Part 5 탭으로 시작 (-part5Route practice|test|review|<유형> 과 같이 쓴다)
     @MainActor
     private func handleDebugLaunchArguments() {
         let defaults = UserDefaults.standard
