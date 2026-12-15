@@ -5,6 +5,8 @@ import ToeicKit
 struct Part5SessionView: View {
     enum Kind: Hashable {
         case practice(Part5Type?)
+        /// 약점 집중 연습: 이 세부 유형 문제만
+        case skills([Part5Skill])
         case review
     }
 
@@ -63,6 +65,7 @@ struct Part5SessionView: View {
         switch kind {
         case .practice(nil): "연습"
         case .practice(let type?): type.title
+        case .skills(let skills): skills.count == 1 ? skills[0].title : "약점 집중 연습"
         case .review: "오답 다시 풀기"
         }
     }
@@ -96,7 +99,7 @@ struct Part5SessionView: View {
                     Text("\(answered)문제 중 \(correctCount)문제를 맞혔습니다. 다시 틀린 문제는 며칠 뒤에 또 나옵니다.")
                 }
             }
-        case .practice:
+        case .practice, .skills:
             ContentUnavailableView("풀 문제가 없습니다", systemImage: "tray")
         }
     }
@@ -134,6 +137,8 @@ struct Part5SessionView: View {
         switch kind {
         case .practice(let type):
             question = library.nextPractice(types: type.map { [$0] }, skipping: askedIds)
+        case .skills(let skills):
+            question = library.nextPractice(types: nil, skills: Set(skills), skipping: askedIds)
         case .review:
             question = reviewQueue.isEmpty ? nil : reviewQueue.removeFirst()
         }

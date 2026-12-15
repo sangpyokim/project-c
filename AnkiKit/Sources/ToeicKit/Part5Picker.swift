@@ -12,17 +12,20 @@ public enum Part5Picker {
     /// 연습: 안 푼 문제를 문제집 순서대로 낸다. 다 풀었으면 가장 오래전에 푼 문제를 낸다.
     /// - Parameters:
     ///   - types: nil이면 모든 유형
+    ///   - skills: nil이 아니면 이 세부 유형만 (약점 집중 연습)
     ///   - lastSeen: 문제 ID → 마지막으로 푼 시각
     ///   - skipping: 이번에 이미 낸 문제
     public static func nextPractice(
         in bank: Part5Bank,
         types: Set<Part5Type>? = nil,
+        skills: Set<Part5Skill>? = nil,
         lastSeen: [String: Date],
         skipping: Set<String> = []
     ) -> Part5Question? {
         var oldest: (question: Part5Question, seen: Date)?
         for question in bank.questions {
             if let types, !types.contains(question.type) { continue }
+            if let skills, !(question.skill.map(skills.contains) ?? false) { continue }
             if skipping.contains(question.id) { continue }
             guard let seen = lastSeen[question.id] else { return question }
             if oldest == nil || seen < oldest!.seen { oldest = (question, seen) }

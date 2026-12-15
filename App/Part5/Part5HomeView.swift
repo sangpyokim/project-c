@@ -5,6 +5,7 @@ enum Part5Route: Hashable {
     case session(Part5SessionView.Kind)
     case test
     case testResult(Part5TestOutcome)
+    case analysis
     /// 지난 문제를 해설과 함께 보기
     case question(id: String, chosen: Int?)
 }
@@ -45,6 +46,9 @@ struct Part5HomeView: View {
         List {
             Section {
                 todaySummary
+                NavigationLink(value: Part5Route.analysis) {
+                    modeRow(icon: "chart.bar.xaxis", tint: .purple, title: "약점 분석", detail: weakDetail)
+                }
             }
 
             Section("풀기") {
@@ -110,6 +114,14 @@ struct Part5HomeView: View {
         .padding(.vertical, 4)
     }
 
+    private var weakDetail: String {
+        if let spot = library.weakSpots.first {
+            return "가장 약한 곳: \(spot.skill.title) \(Part5Format.percent(spot.tally.accuracy))"
+        }
+        let measured = library.stats.bySkill.values.contains { $0.count >= Part5Analysis.minimumAttempts }
+        return measured ? "약한 곳 없음 · 세부 유형별 정답률 보기" : "세부 유형별 정답률과 약한 곳 찾기"
+    }
+
     private func statColumn(value: String, label: String) -> some View {
         VStack(spacing: 2) {
             Text(value)
@@ -147,7 +159,7 @@ struct Part5HomeView: View {
 
     private func typeRow(_ type: Part5Type) -> some View {
         let tally = library.stats.byType[type]
-        let total = library.bank.countsByType[type] ?? 0
+        let total = library.typeCounts[type] ?? 0
         return HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(type.title)
@@ -205,6 +217,8 @@ struct Part5HomeView: View {
             Part5TestView()
         case .testResult(let outcome):
             Part5TestResultView(outcome: outcome)
+        case .analysis:
+            Part5AnalysisView()
         case .question(let id, let chosen):
             if let question = library.bank.question(id) {
                 ScrollView {
@@ -227,6 +241,7 @@ struct Part5HomeView: View {
         case "practice": path = [.session(.practice(nil))]
         case "test": path = [.test]
         case "review": path = [.session(.review)]
+        case "analysis": path = [.analysis]
         default:
             if let type = Part5Type(rawValue: value) { path = [.session(.practice(type))] }
         }

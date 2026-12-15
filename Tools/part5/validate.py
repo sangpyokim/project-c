@@ -10,7 +10,8 @@ import json, os, re, sys, collections
 # 데이터(명세·생성 결과·검증 결과)는 git에 넣지 않는 build/part5/에 둔다.
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "build", "part5")
 TYPES = {"vocab", "pos", "verb", "verbal", "pronoun", "prepconj", "relative", "comparison"}
-REQUIRED = {"id", "type", "sentence", "choices", "answer", "ko", "explanation", "notes"}
+REQUIRED = {"id", "type", "sentence", "choices", "answer", "ko", "explanation", "notes", "skill"}
+SKILLS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "skills.json"), encoding="utf-8"))
 HANGUL = re.compile(r"[가-힣]")
 BLANK = re.compile(r"(?<!-)-{7}(?!-)")
 LETTER_REF = re.compile(r"\([A-Da-d]\)|(?<![A-Za-z])[A-D]\s*(번|보기|는|은|가|이)\b|보기\s*[A-D]|[①②③④]|첫\s*번째|두\s*번째|세\s*번째|네\s*번째|마지막\s*보기")
@@ -42,6 +43,8 @@ def check(q, chunk_of_file):
         err(qid, f"id가 파일 묶음({chunk_of_file})과 다름")
     if q.get("type") not in TYPES:
         err(qid, f"type은 {sorted(TYPES)} 중 하나")
+    elif q.get("skill") not in SKILLS[q["type"]]:
+        err(qid, f"skill은 {', '.join(SKILLS[q['type']])} 중 하나 (Tools/part5/skills.json)")
 
     s = q.get("sentence")
     if not isinstance(s, str):

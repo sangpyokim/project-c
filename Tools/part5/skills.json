@@ -1,0 +1,47 @@
+{
+  "vocab": {
+    "vocab.verb": "동사 어휘",
+    "vocab.noun": "명사 어휘",
+    "vocab.adjective": "형용사 어휘",
+    "vocab.adverb": "부사 어휘"
+  },
+  "pos": {
+    "pos.noun": "명사 자리",
+    "pos.adjective": "형용사 자리 (분사형 형용사 포함)",
+    "pos.adverb": "부사 자리",
+    "pos.verb": "동사 자리"
+  },
+  "verb": {
+    "verb.tense": "시제 (시간 단서로 고르기)",
+    "verb.voice": "능동태·수동태",
+    "verb.agreement": "주어·동사 수일치",
+    "verb.mood": "가정법·당위(동사원형)"
+  },
+  "verbal": {
+    "verbal.infinitive": "to부정사",
+    "verbal.gerund": "동명사",
+    "verbal.participle": "분사·분사구문"
+  },
+  "pronoun": {
+    "pronoun.case": "인칭대명사 격 (주격·소유격·목적격·소유대명사)",
+    "pronoun.reflexive": "재귀대명사",
+    "pronoun.indefinite": "부정·지시대명사 (those, one, each other, anyone …)"
+  },
+  "prepconj": {
+    "prepconj.preposition": "전치사 (despite, during, by …)",
+    "prepconj.conjunction": "부사절 접속사 (although, unless, once …)",
+    "prepconj.adverb": "접속부사 (however, therefore …)",
+    "prepconj.correlative": "등위·상관접속사 (but, either … or …)"
+  },
+  "relative": {
+    "relative.pronoun": "관계대명사 who·whom·which·that",
+    "relative.whose": "소유격 whose",
+    "relative.what": "what·복합관계사",
+    "relative.adverb": "관계부사 where·when·why"
+  },
+  "comparison": {
+    "comparison.positive": "원급 (as … as)",
+    "comparison.comparative": "비교급",
+    "comparison.superlative": "최상급"
+  }
+}

@@ -7,10 +7,12 @@ public struct Part5AttemptInfo: Sendable, Equatable {
     public var correct: Bool
     public var seconds: Double
     public var answeredAt: Date
+    public var skill: Part5Skill?
 
-    public init(questionId: String, type: Part5Type, correct: Bool, seconds: Double, answeredAt: Date) {
+    public init(questionId: String, type: Part5Type, correct: Bool, seconds: Double, answeredAt: Date, skill: Part5Skill? = nil) {
         self.questionId = questionId
         self.type = type
+        self.skill = skill
         self.correct = correct
         self.seconds = seconds
         self.answeredAt = answeredAt
@@ -42,6 +44,7 @@ public struct Part5Stats: Sendable, Equatable {
     /// 문제마다 처음 풀었을 때 기준 (실력을 보려고 다시 푼 기록은 뺀다)
     public var firstTry = Part5Tally()
     public var byType: [Part5Type: Part5Tally] = [:]
+    public var bySkill: [Part5Skill: Part5Tally] = [:]
     /// 오늘 푼 모든 답 (다시 푼 것 포함)
     public var today = Part5Tally()
     /// 한 번이라도 푼 문제 수
@@ -62,6 +65,9 @@ public struct Part5Stats: Sendable, Equatable {
         for attempt in firstSeen.values {
             stats.firstTry.add(correct: attempt.correct, seconds: attempt.seconds)
             stats.byType[attempt.type, default: Part5Tally()].add(correct: attempt.correct, seconds: attempt.seconds)
+            if let skill = attempt.skill {
+                stats.bySkill[skill, default: Part5Tally()].add(correct: attempt.correct, seconds: attempt.seconds)
+            }
         }
         stats.seenCount = firstSeen.count
         return stats

@@ -21,7 +21,8 @@ struct Part5QuestionCard: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
                 }
-                Text(question.type.title)
+                // 세부 유형(부사 자리 등)은 답을 알려 주는 셈이라 채점한 뒤에만 보여준다.
+                Text(revealed ? question.skill.map { "\(question.type.title) · \($0.title)" } ?? question.type.title : question.type.title)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(Color.accentColor)
                     .padding(.horizontal, 8)

@@ -62,11 +62,18 @@ result = []
 for q in existing:
     if q["id"] in rejected_ids:
         continue
-    result.append(passed.pop(q["id"], q))
+    fresh = passed.pop(q["id"], None)
+    if fresh is None:
+        result.append(q)
+    else:
+        # 나중에 붙인 세부 유형(skill)은 생성 파일에 없을 수 있으니 앱 파일 쪽 값을 남긴다.
+        if "skill" not in fresh and "skill" in q:
+            fresh = dict(fresh, skill=q["skill"])
+        result.append(fresh)
 order = [q["id"] for q in questions]
 result += [passed[i] for i in order if i in passed]
 
-keys = ["id", "type", "sentence", "choices", "answer", "ko", "explanation", "notes", "noteId"]
+keys = ["id", "type", "sentence", "choices", "answer", "ko", "explanation", "notes", "noteId", "skill"]
 compact = [{k: q[k] for k in keys if k in q} for q in result]
 os.makedirs(os.path.dirname(APP_JSON), exist_ok=True)
 with open(APP_JSON, "w", encoding="utf-8") as f:

@@ -48,9 +48,16 @@ public struct Part5Question: Codable, Sendable, Hashable, Identifiable {
     public let notes: [String]
     /// 어휘 문제면 정답 단어의 단어장 노트 ID
     public let noteId: Int64?
+    /// 세부 유형 (`Part5Skill.rawValue`). 모르는 값이어도 문제 파일 읽기는 실패하지 않게 문자열로 둔다.
+    public let skillID: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, type, sentence, choices, answer, ko, explanation, notes, noteId
+        case skillID = "skill"
+    }
 
     public init(id: String, type: Part5Type, sentence: String, choices: [String], answer: Int,
-                ko: String, explanation: String, notes: [String], noteId: Int64? = nil) {
+                ko: String, explanation: String, notes: [String], noteId: Int64? = nil, skill: Part5Skill? = nil) {
         self.id = id
         self.type = type
         self.sentence = sentence
@@ -60,6 +67,13 @@ public struct Part5Question: Codable, Sendable, Hashable, Identifiable {
         self.explanation = explanation
         self.notes = notes
         self.noteId = noteId
+        self.skillID = skill?.rawValue
+    }
+
+    /// 세부 유형. 문제 유형과 맞지 않는 값은 무시한다.
+    public var skill: Part5Skill? {
+        guard let skillID, let skill = Part5Skill(rawValue: skillID), skill.type == type else { return nil }
+        return skill
     }
 
     public static let blank = "-------"

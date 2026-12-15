@@ -25,6 +25,9 @@ final class Part5Library {
     private(set) var stats = Part5Stats()
     private(set) var dueReviewCount = 0
     private(set) var recentTests: [Part5TestOutcome] = []
+    /// 문제집의 유형별·세부 유형별 문제 수 (읽을 때 한 번 센다)
+    private(set) var typeCounts: [Part5Type: Int] = [:]
+    private(set) var skillCounts: [Part5Skill: Int] = [:]
 
     /// 문제 ID → 마지막으로 푼 시각
     @ObservationIgnored private(set) var lastSeen: [String: Date] = [:]
@@ -48,6 +51,12 @@ final class Part5Library {
         switch loaded {
         case .success(let bank):
             self.bank = bank
+            typeCounts = bank.countsByType
+            var skills: [Part5Skill: Int] = [:]
+            for question in bank.questions {
+                if let skill = question.skill { skills[skill, default: 0] += 1 }
+            }
+            skillCounts = skills
         case .failure(let error):
             logger.error("Part5Questions.json을 읽지 못했습니다: \(error.localizedDescription, privacy: .public)")
             state = .failed("문제 파일을 읽지 못했습니다.\n\(error.localizedDescription)")
@@ -60,6 +69,9 @@ final class Part5Library {
             state = .failed("기록 저장소를 열지 못했습니다.\n\(error.localizedDescription)")
             return
         }
+        #if DEBUG
+        seedDebugAttemptsIfRequested()
+        #endif
         reload()
         state = .ready
         Perf.log("part5.load \(bank.questions.count)문제 \(Perf.ms(since: start))ms")
@@ -77,19 +89,11 @@ final class Part5Library {
     /// 저장된 기록을 다시 읽어 숫자를 계산한다. 처음 열 때와 날짜가 바뀌었을 때만.
     private func reload(now: Date = Date()) {
         guard let context else { return }
-        var descriptor = FetchDescriptor<Part5Attempt>()
-        descriptor.propertiesToFetch = [\.questionId, \.typeRaw, \.correct, \.seconds, \.answeredAt]
-        let attempts = (try? context.fetch(descriptor)) ?? []
+        let infos = attemptInfos()
         var seen: [String: Date] = [:]
-        var infos: [Part5AttemptInfo] = []
-        infos.reserveCapacity(attempts.count)
-        for attempt in attempts {
-            if let previous = seen[attempt.questionId], previous >= attempt.answeredAt {} else {
-                seen[attempt.questionId] = attempt.answeredAt
-            }
-            guard let type = Part5Type(rawValue: attempt.typeRaw) else { continue }
-            infos.append(Part5AttemptInfo(questionId: attempt.questionId, type: type, correct: attempt.correct,
-                                          seconds: attempt.seconds, answeredAt: attempt.answeredAt))
+        for attempt in infos {
+            if let previous = seen[attempt.questionId], previous >= attempt.answeredAt { continue }
+            seen[attempt.questionId] = attempt.answeredAt
         }
         lastSeen = seen
         statsDayStart = studyDay.start(of: now)
@@ -129,9 +133,26 @@ final class Part5Library {
 
     // MARK: 문제 고르기
 
-    func nextPractice(types: Set<Part5Type>?, skipping: Set<String>) -> Part5Question? {
-        Part5Picker.nextPractice(in: bank, types: types, lastSeen: lastSeen, skipping: skipping)
+    func nextPractice(types: Set<Part5Type>?, skills: Set<Part5Skill>? = nil, skipping: Set<String>) -> Part5Question? {
+        Part5Picker.nextPractice(in: bank, types: types, skills: skills, lastSeen: lastSeen, skipping: skipping)
     }
+
+    /// 저장된 답 전체 (약점 분석 화면을 열 때만 읽는다)
+    func attemptInfos() -> [Part5AttemptInfo] {
+        guard let context else { return [] }
+        var descriptor = FetchDescriptor<Part5Attempt>()
+        descriptor.propertiesToFetch = [\.questionId, \.typeRaw, \.correct, \.seconds, \.answeredAt]
+        let attempts = (try? context.fetch(descriptor)) ?? []
+        return attempts.compactMap { attempt in
+            guard let type = Part5Type(rawValue: attempt.typeRaw) else { return nil }
+            return Part5AttemptInfo(questionId: attempt.questionId, type: type, correct: attempt.correct,
+                                    seconds: attempt.seconds, answeredAt: attempt.answeredAt,
+                                    skill: bank.question(attempt.questionId)?.skill)
+        }
+    }
+
+    /// 약한 세부 유형 (홈 화면과 약점 분석 화면)
+    var weakSpots: [Part5WeakSpot] { Part5Analysis.weakSpots(stats.bySkill) }
 
     func makeTestSet() -> [Part5Question] {
         Part5Picker.testSet(from: bank, lastSeen: lastSeen)
@@ -179,6 +200,9 @@ final class Part5Library {
         if lastSeen[question.id] == nil {
             stats.firstTry.add(correct: correct, seconds: seconds)
             stats.byType[question.type, default: Part5Tally()].add(correct: correct, seconds: seconds)
+            if let skill = question.skill {
+                stats.bySkill[skill, default: Part5Tally()].add(correct: correct, seconds: seconds)
+            }
             stats.seenCount += 1
         }
         stats.today.add(correct: correct, seconds: seconds)
@@ -214,6 +238,32 @@ final class Part5Library {
         }
     }
 
+    #if DEBUG
+    /// -part5SeedAttempts <수> : 기록이 그보다 적으면 지난 2주 동안 푼 것처럼 가짜 기록을 넣는다
+    /// (약점 분석 화면 확인용, Debug 빌드만). 세부 유형마다 정답률을 다르게 해서 약한 곳이 생기게 한다.
+    private func seedDebugAttemptsIfRequested() {
+        let target = UserDefaults.standard.integer(forKey: "part5SeedAttempts")
+        guard target > 0, let context,
+              (try? context.fetchCount(FetchDescriptor<Part5Attempt>())) ?? 0 < target else { return }
+        var random = SplitMix64(seed: 2026)
+        let weak: [Part5Skill: Double] = [.conjunctiveAdverb: 0.35, .verbVoice: 0.45, .relativeWhose: 0.4, .posAdverb: 0.6]
+        let now = Date()
+        for (index, question) in bank.questions.prefix(target).enumerated() {
+            let rate = question.skill.flatMap { weak[$0] } ?? 0.85
+            let correct = Double(random.next() % 1000) / 1000 < rate
+            let chosen = correct ? question.answer : (question.answer + 1) % 4
+            let at = now.addingTimeInterval(-Double(target - index) * 3600)
+            let seconds = 8 + Double(random.next() % 25)
+            record(question, chosen: chosen, seconds: seconds, mode: .practice, at: at)
+            if !correct && random.next() % 2 == 0 {
+                record(question, chosen: chosen, seconds: seconds, mode: .review, at: at.addingTimeInterval(1800))
+            }
+        }
+        saveNow()
+        print("PART5_SEED \(target)")
+    }
+    #endif
+
     func saveNow() {
         guard let context, context.hasChanges else { return }
         do {
@@ -243,3 +293,18 @@ struct Part5TestOutcome: Hashable, Identifiable {
         seconds = record.seconds
     }
 }
+
+#if DEBUG
+/// 디버그용 고정 난수
+struct SplitMix64: RandomNumberGenerator {
+    private var state: UInt64
+    init(seed: UInt64) { state = seed }
+    mutating func next() -> UInt64 {
+        state &+= 0x9E3779B97F4A7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        return z ^ (z >> 31)
+    }
+}
+#endif
