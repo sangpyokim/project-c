@@ -9,8 +9,10 @@ struct FlashcardsApp: App {
     @State private var importer: ImportController
     @State private var events = AppEvents()
     @Environment(\.scenePhase) private var scenePhase
+    @State private var returningFromBackground = false
 
     init() {
+        Perf.launchMilestone("App.init")
         SettingsKey.registerDefaults()
         // 첫 실행 때 Application Support 폴더가 없으면 SwiftData가 경고를 쏟아낸다.
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -23,6 +25,9 @@ struct FlashcardsApp: App {
             }
             #endif
             container = try StudySchema.makeContainer()
+            Perf.launchMilestone("container")
+            // 화면을 준비하는 동안 카드 목록을 백그라운드에서 읽어 둔다(덱 목록이 기다리지 않게).
+            QueueCardCache.shared.preload(container: container)
         } catch {
             fatalError("데이터 저장소를 열 수 없습니다: \(error)")
         }
@@ -46,16 +51,26 @@ struct FlashcardsApp: App {
                     // 공부를 마쳤을 때
                     Task { await NotificationScheduler.shared.reschedule(context: container.mainContext) }
                 }
-                .onChange(of: events.dataVersion) {
-                    Task { await NotificationScheduler.shared.updateBadge(context: container.mainContext) }
-                }
         }
         .modelContainer(container)
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active:
-                events.dataChanged()
+                CardWebHost.shared.resumeIfNeeded()
+                // 백그라운드에서 돌아왔을 때만 숫자를 다시 계산한다. 앱을 처음 켤 때(덱 목록이 이미 계산)나
+                // 알림 센터·제어 센터를 내렸다 올릴 때(inactive → active)는 다시 하지 않는다.
+                if returningFromBackground {
+                    returningFromBackground = false
+                    NotificationScheduler.shared.invalidateBadge()
+                    events.dataChanged()
+                    // 백그라운드에 있는 동안 웹 프로세스가 회수됐으면 공부 화면용 웹뷰를 다시 준비한다.
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(300))
+                        CardWebHost.shared.prewarm()
+                    }
+                }
             case .background:
+                returningFromBackground = true
                 // 앱이 백그라운드로 갈 때
                 rescheduleInBackground()
             default:
@@ -82,8 +97,8 @@ struct FlashcardsApp: App {
             // 가져오기가 끝났을 때
             Task { await NotificationScheduler.shared.reschedule(context: container.mainContext) }
         }
+        // 배지는 덱 목록을 계산할 때 같이 맞춘다(같은 계산을 두 번 하지 않는다).
         await NotificationScheduler.shared.requestAuthorizationOnFirstLaunch()
-        await NotificationScheduler.shared.updateBadge(context: container.mainContext)
         #if DEBUG
         handleDebugLaunchArguments()
         #endif
@@ -150,7 +165,16 @@ struct FlashcardsApp: App {
             let context = container.mainContext
             let descriptor = FetchDescriptor<StudyDeck>(predicate: #Predicate { $0.name == deckName })
             if let deck = try? context.fetch(descriptor).first {
-                events.openDeckRequest = deck.id
+                // -openDeckAfter <초>: 덱 목록을 잠깐 보여준 뒤 연다(사람이 누르는 것처럼, 속도 측정용).
+                let delay = defaults.double(forKey: "openDeckAfter")
+                if delay > 0 {
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .seconds(delay))
+                        events.openDeckRequest = deck.id
+                    }
+                } else {
+                    events.openDeckRequest = deck.id
+                }
             }
         }
     }

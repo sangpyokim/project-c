@@ -13,6 +13,7 @@ struct SettingsView: View {
     @AppStorage(SettingsKey.notificationMinutes) private var notificationMinutes = 9 * 60
     @AppStorage(SettingsKey.autoplaySound) private var autoplaySound = true
     @AppStorage(SettingsKey.playInSilentMode) private var playInSilentMode = true
+    @AppStorage(SettingsKey.showNoteExtras) private var showNoteExtras = true
 
     @State private var cardCount = 0
     @State private var deckCount = 0
@@ -60,6 +61,14 @@ struct SettingsView: View {
                 Section("소리") {
                     Toggle("소리 자동 재생", isOn: $autoplaySound)
                     Toggle("무음 모드에서도 소리 재생", isOn: $playInSilentMode)
+                }
+
+                Section {
+                    Toggle("예문·동의어 보기", isOn: $showNoteExtras)
+                } header: {
+                    Text("카드")
+                } footer: {
+                    Text("정답 아래에 토익 예문과 해석, 동의어를 보여 줍니다. 예문 옆 스피커를 누르면 읽어 줍니다. 다음에 여는 공부 화면부터 적용됩니다.")
                 }
 
                 Section("정보") {

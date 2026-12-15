@@ -16,9 +16,8 @@ struct ReviewView: View {
     @State private var session: ReviewSession?
     @State private var audio = AudioPlayer()
     @State private var clock = TransitionClock()
-    @State private var now = Date()
-
-    private let ticker = Timer.publish(every: 15, on: .main, in: .common).autoconnect()
+    @State private var cardDisplay: CardWebView.DisplayState = .loading
+    @State private var lastShownPageID: Int?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -39,7 +38,7 @@ struct ReviewView: View {
                 }
                 .accessibilityLabel("다시 듣기")
                 .accessibilityIdentifier("replay")
-                .disabled(session?.currentSounds.isEmpty ?? true)
+                .disabled(!canReplay)
 
                 Button {
                     audio.stop()
@@ -53,8 +52,9 @@ struct ReviewView: View {
             }
         }
         .onAppear {
-            audio.configureSession(playInSilentMode: playInSilentMode)
+            audio.configure(playInSilentMode: playInSilentMode)
             if session == nil {
+                clock.begin("open")
                 let newSession = ReviewSession(deckId: deckId, context: context)
                 newSession.setNightMode(colorScheme == .dark)
                 newSession.loadNext()
@@ -62,7 +62,9 @@ struct ReviewView: View {
             }
         }
         .onDisappear {
-            audio.stop()
+            // 소리를 멈추고 오디오 세션을 내려놓는다(다른 앱 음악이 원래 크기로 돌아오고, 오디오 하드웨어를 쉬게 한다).
+            audio.deactivate()
+            clock.cancel()
             session?.flushSave()
             // 덱 목록·배지·알림은 공부 화면을 떠날 때 한 번만 다시 계산한다.
             if (session?.reviewedCount ?? 0) > 0 {
@@ -74,6 +76,7 @@ struct ReviewView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { session?.flushSave() }
+            if phase == .background { audio.stop() }
         }
         .onChange(of: session?.phase) { _, phase in
             if phase == .finished, (session?.reviewedCount ?? 0) > 0 {
@@ -83,23 +86,18 @@ struct ReviewView: View {
         #if DEBUG
         .task { await runDebugActions() }
         #endif
-        .onReceive(ticker) { date in
-            now = date
-        }
         // 대기 시간이 끝나면 다음 카드를 불러온다.
         .task(id: waitingUntil) {
             guard let until = waitingUntil else { return }
             let delay = until.timeIntervalSinceNow
             if delay > 0 { try? await Task.sleep(for: .seconds(delay + 1)) }
             guard !Task.isCancelled else { return }
-            now = Date()
             session?.loadNext()
         }
         // 앱에 다시 돌아왔거나 데이터가 바뀌면 대기·완료 상태를 다시 계산한다.
         .onChange(of: events.dataVersion) {
             switch session?.phase {
             case .waiting, .finished:
-                now = Date()
                 session?.loadNext()
             default:
                 break
@@ -117,24 +115,57 @@ struct ReviewView: View {
             CardWebView(
                 pageID: session.pageID,
                 page: session.page,
-                mediaDirectory: AppPaths.media,
-                onSoundTap: { name in audio.play([name], in: AppPaths.media) },
-                onShown: {
-                    clock.end()
-                    autoplay(session)
-                    // 화면에 뜬 뒤: 저장, 다음 카드 준비, 다음 소리 미리 열기
-                    let upcoming = Perf.measure("cardDidAppear") { session.cardDidAppear() }
-                    audio.preload(upcoming, in: AppPaths.media)
-                }
+                onSoundTap: { name in
+                    guard cardDisplay == .shown(session.pageID) else { return }
+                    playSounds([name], session: session)
+                },
+                onSpeak: { text in
+                    guard cardDisplay == .shown(session.pageID) else { return }
+                    audio.speak(text)
+                },
+                onDisplayChange: { displayChanged($0, session: session) }
             )
             .id("card")
+            .overlay {
+                if cardDisplay == .failed(session.pageID) {
+                    ContentUnavailableView {
+                        Label("카드를 표시할 수 없습니다", systemImage: "exclamationmark.triangle")
+                    } actions: {
+                        Button("다시 불러오기") { CardWebHost.shared.retry() }
+                            .buttonStyle(.borderedProminent)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(.background)
+                }
+            }
             bottomBar(session)
+                .disabled(cardDisplay != .shown(session.pageID))
         case .waiting(let until):
             waitingView(until: until)
         case .finished:
             finishedView(session)
         case .failed(let message):
             ContentUnavailableView("오류", systemImage: "exclamationmark.triangle", description: Text(message))
+        }
+    }
+
+    private func displayChanged(_ state: CardWebView.DisplayState, session: ReviewSession) {
+        cardDisplay = state
+        switch state {
+        case .loading:
+            break
+        case .failed:
+            clock.cancel()
+            audio.stop()
+            session.flushSave()
+        case .shown(let pageID):
+            guard pageID == session.pageID, lastShownPageID != pageID else { return }
+            lastShownPageID = pageID
+            clock.end()
+            if UIApplication.shared.applicationState == .active { autoplay(session) }
+            // 화면에 뜬 뒤: 저장, 다음 카드 준비, 다음 소리 파일 미리 열기
+            let upcoming = Perf.measure("cardDidAppear") { session.cardDidAppear() }
+            audio.preload(upcoming, in: AppPaths.media)
         }
     }
 
@@ -204,16 +235,19 @@ struct ReviewView: View {
         return nil
     }
 
+    /// 남은 분은 대기 화면이 떠 있을 때만 1분마다 다시 그린다(공부 중에는 타이머를 돌리지 않는다).
     private func waitingView(until: Date) -> some View {
-        let minutes = max(1, Int(ceil(until.timeIntervalSince(now) / 60)))
-        return ContentUnavailableView {
-            if let next = session?.summary?.nextLearning {
-                NextLearningLabel(next: next)
-            } else {
-                Label("\(minutes)분 후 다시", systemImage: "hourglass")
+        TimelineView(.everyMinute) { context in
+            let minutes = max(1, Int(ceil(until.timeIntervalSince(context.date) / 60)))
+            ContentUnavailableView {
+                if let next = session?.summary?.nextLearning {
+                    NextLearningLabel(next: next)
+                } else {
+                    Label("\(minutes)분 후 다시", systemImage: "hourglass")
+                }
+            } description: {
+                Text("지금은 볼 카드가 없습니다. 약 \(minutes)분 뒤에 학습 중인 카드를 다시 보여드릴게요.")
             }
-        } description: {
-            Text("지금은 볼 카드가 없습니다. 약 \(minutes)분 뒤에 학습 중인 카드를 다시 보여드릴게요.")
         }
     }
 
@@ -233,14 +267,14 @@ struct ReviewView: View {
     // MARK: 버튼
 
     private func showAnswerTapped() {
-        guard let session, session.phase == .question else { return }
+        guard let session, session.phase == .question, cardDisplay == .shown(session.pageID) else { return }
         clock.begin("showAnswer")
         audio.stop()
         Perf.measure("session.showAnswer") { session.showAnswer() }
     }
 
     private func answerTapped(_ rating: Rating) {
-        guard let session, session.phase == .answer else { return }
+        guard let session, session.phase == .answer, cardDisplay == .shown(session.pageID) else { return }
         clock.begin("answer")
         audio.stop()
         // 덱 목록·배지는 여기서 다시 계산하지 않는다(화면을 떠날 때 한 번). 카드마다 하면 넘김이 느려진다.
@@ -249,15 +283,30 @@ struct ReviewView: View {
 
     // MARK: 소리
 
+    private var canReplay: Bool {
+        guard let session, cardDisplay == .shown(session.pageID) else { return false }
+        return !session.currentSounds.isEmpty
+    }
+
     private func autoplay(_ session: ReviewSession) {
+        #if DEBUG
         print("CARD_SHOWN side=\(session.phase == .answer ? "answer" : "question") autoplay=\(session.autoplaySounds) all=\(session.currentSounds)")
+        #endif
         guard autoplaySound else { return }
-        audio.play(session.autoplaySounds, in: AppPaths.media)
+        playSounds(session.autoplaySounds, session: session)
     }
 
     private func replay() {
-        guard let session else { return }
-        audio.play(session.currentSounds, in: AppPaths.media)
+        guard let session, canReplay else { return }
+        playSounds(session.currentSounds, session: session)
+    }
+
+    private func playSounds(_ names: [String], session: ReviewSession) {
+        if let word = session.correctedPronunciation(for: names) {
+            audio.speak(word)
+        } else {
+            audio.play(names, in: AppPaths.media)
+        }
     }
 
     #if DEBUG

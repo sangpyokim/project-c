@@ -26,10 +26,36 @@ enum Perf {
         return try body()
     }
 
-    static func log(_ message: @autoclosure () -> String) {
+    /// Debug 빌드는 항상, Release 빌드는 `-perfLog YES`로 실행했을 때만 콘솔에 남긴다.
+    static let enabled: Bool = {
         #if DEBUG
-        print("PERF \(message())")
+        return true
+        #else
+        return UserDefaults.standard.bool(forKey: "perfLog")
         #endif
+    }()
+
+    static func log(_ message: @autoclosure () -> String) {
+        guard enabled else { return }
+        print("PERF \(message())")
+    }
+
+    /// 프로세스가 시작된 뒤 지난 시간(ms). 앱 실행 속도 측정용.
+    static func sinceProcessStart() -> Int {
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
+        guard sysctl(&mib, 4, &info, &size, nil, 0) == 0 else { return -1 }
+        let start = info.kp_proc.p_starttime
+        let started = Double(start.tv_sec) + Double(start.tv_usec) / 1_000_000
+        return Int(((Date().timeIntervalSince1970 - started) * 1000).rounded())
+    }
+
+    /// 앱을 켠 뒤 처음 한 번만 남긴다.
+    @MainActor private static var loggedMilestones: Set<String> = []
+    @MainActor static func launchMilestone(_ name: String) {
+        guard enabled, loggedMilestones.insert(name).inserted else { return }
+        log("launch → \(name) \(sinceProcessStart())ms")
     }
 }
 
@@ -50,8 +76,12 @@ final class TransitionClock {
     /// 카드 내용이 웹뷰에 들어갔을 때 부른다.
     func end() {
         guard let label else { return }
-        if let state { Perf.signposter.endInterval("transition", state) }
         Perf.log("\(label) → shown \(Perf.ms(since: start))ms")
+        cancel()
+    }
+
+    func cancel() {
+        if let state { Perf.signposter.endInterval("transition", state) }
         self.label = nil
         state = nil
     }

@@ -52,6 +52,7 @@ final class ReviewSession {
     @ObservationIgnored private let studyDay = StudyDay.app
     @ObservationIgnored private var snapshot: StudySnapshot?
     @ObservationIgnored private var currentCard: StudyCard?
+    @ObservationIgnored private var pronunciation: (word: String, originalSound: String)?
     /// 지금 카드 다음에 나올 것 같은 카드 (지금 카드가 화면에 뜬 뒤 미리 렌더링한다)
     @ObservationIgnored private var upcomingId: Int64?
     @ObservationIgnored private var prefetched: PreparedCard?
@@ -77,6 +78,7 @@ final class ReviewSession {
     private struct PreparedCard {
         let card: StudyCard
         let rendered: RenderedCard
+        let pronunciation: (word: String, originalSound: String)?
     }
 
     init(deckId: Int64, context: ModelContext, settings: AppSettings = .current) {
@@ -85,9 +87,16 @@ final class ReviewSession {
         self.settings = settings
         // 설정이 바뀌면 세션마다 새 FSRS 인스턴스를 만든다. 이미 잡힌 due는 바꾸지 않는다.
         self.fsrs = settings.makeFSRS()
+        // 예문·동의어(약 1MB)는 첫 앞면을 보는 동안 백그라운드에서 읽는다. 정답을 열 때는 이미 읽혀 있다.
+        if settings.showNoteExtras { NoteExtraStore.warmUp() }
     }
 
     var currentCardId: Int64? { currentCard?.id }
+
+    func correctedPronunciation(for sounds: [String]) -> String? {
+        guard let pronunciation, sounds == [pronunciation.originalSound] else { return nil }
+        return pronunciation.word
+    }
 
     var currentSounds: [String] {
         guard let rendered else { return [] }
@@ -148,8 +157,13 @@ final class ReviewSession {
         let queue = Perf.measure("queue.build") { snapshot.queue(for: deckId) }
         counts = queue.counts
 
-        guard let nextId = queue.nextCardId else {
+        var forcedId: Int64?
+        #if DEBUG
+        forcedId = debugForcedCardId()
+        #endif
+        guard let nextId = forcedId ?? queue.nextCardId else {
             currentCard = nil
+            pronunciation = nil
             rendered = nil
             currentKind = nil
             previews = []
@@ -180,10 +194,24 @@ final class ReviewSession {
         present(next)
     }
 
+    #if DEBUG
+    @ObservationIgnored private var didForceDebugNote = false
+
+    /// 디버그 실행 인자 `-forceNote <노트 ID>`: 첫 카드로 그 노트의 카드를 보여준다(화면 확인용).
+    private func debugForcedCardId() -> Int64? {
+        guard !didForceDebugNote else { return nil }
+        didForceDebugNote = true
+        guard let noteId = Int64(UserDefaults.standard.string(forKey: "forceNote") ?? "") else { return nil }
+        let descriptor = FetchDescriptor<StudyCard>(predicate: #Predicate { $0.noteId == noteId })
+        return try? context.fetch(descriptor).first?.id
+    }
+    #endif
+
     private func present(_ prepared: PreparedCard) {
         currentCard = prepared.card
         currentKind = prepared.card.state == .relearning ? .learning : prepared.card.state
         rendered = prepared.rendered
+        pronunciation = prepared.pronunciation
         previews = []
         readyPreviews = nil
         phase = .question
@@ -196,11 +224,11 @@ final class ReviewSession {
             guard let card = try context.fetch(descriptor).first else {
                 throw SessionError.missing("카드")
             }
-            return PreparedCard(card: card, rendered: try render(card))
+            return try render(card)
         }
     }
 
-    private func render(_ card: StudyCard) throws -> RenderedCard {
+    private func render(_ card: StudyCard) throws -> PreparedCard {
         let noteId = card.noteId
         guard let note = try context.fetch(FetchDescriptor<StudyNote>(predicate: #Predicate { $0.id == noteId })).first else {
             throw SessionError.missing("노트")
@@ -216,20 +244,30 @@ final class ReviewSession {
             notetype = stored.ankiNotetype
             notetypeCache[notetypeId] = notetype
         }
-        return CardRenderer.render(CardRenderRequest(
+        var fields = note.fields
+        let pronunciation = ETSHeadwordCorrection.apply(to: &fields, noteId: noteId)
+        let rendered = CardRenderer.render(CardRenderRequest(
             notetype: notetype,
-            fieldValues: note.fields,
+            fieldValues: fields,
             tags: note.tags,
             deckName: deckNames[card.deckId] ?? "",
             cardOrd: card.ord
         ))
+        return PreparedCard(card: card, rendered: rendered, pronunciation: pronunciation)
     }
 
     private func updatePage() {
         guard let rendered else { return }
         let side: CardSide = phase == .answer ? .answer : .question
+        var body = side == .answer ? rendered.answer : rendered.question
+        // 앱에 넣어 둔 예문·동의어는 뒷면 아래에 붙인다. 정답을 열 때 찾으므로 공부 화면을 여는 길에는
+        // 예문 파일을 읽지 않는다(그때는 백그라운드에서 이미 읽혀 있다).
+        if side == .answer, settings.showNoteExtras, let noteId = currentCard?.noteId,
+           let extra = NoteExtraStore.extra(for: noteId) {
+            body += NoteExtraRenderer.html(extra)
+        }
         page = CardRenderer.page(
-            body: side == .answer ? rendered.answer : rendered.question,
+            body: body,
             css: rendered.css,
             cardOrd: rendered.cardOrd,
             nightMode: nightMode,
@@ -329,7 +367,9 @@ final class ReviewSession {
             undoStack.append(entry)
             canUndo = true
             reviewedCount += 1
-            logger.notice("ANSWER card=\(card.id) rating=\(rating.rawValue) before=\(before.state.rawValue) due=\(item.card.due.timeIntervalSince1970)")
+            #if DEBUG
+            logger.debug("ANSWER card=\(card.id) rating=\(rating.rawValue) before=\(before.state.rawValue) due=\(item.card.due.timeIntervalSince1970)")
+            #endif
             try advance(adding: DoneReview(deckId: card.deckId, stateBefore: before.state, cardId: card.id))
         } catch {
             phase = .failed("답을 저장하지 못했습니다: \(error.localizedDescription)")
@@ -381,13 +421,13 @@ final class ReviewSession {
 
             // 되돌린 카드를 다시 보여준다. 방금까지 보던 카드는 그다음에 나올 테니 준비된 채로 둔다.
             if let shown = currentCard, let shownRendered = rendered, shown.id != cardId {
-                prefetched = PreparedCard(card: shown, rendered: shownRendered)
+                prefetched = PreparedCard(card: shown, rendered: shownRendered, pronunciation: pronunciation)
                 upcomingId = shown.id
             } else {
                 prefetched = nil
                 upcomingId = nil
             }
-            present(PreparedCard(card: card, rendered: try render(card)))
+            present(try render(card))
         } catch {
             phase = .failed("되돌리지 못했습니다: \(error.localizedDescription)")
         }

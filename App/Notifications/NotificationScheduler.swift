@@ -12,6 +12,13 @@ final class NotificationScheduler {
 
     private let center = UNUserNotificationCenter.current()
     private let logger = Logger(subsystem: "com.mark.projectc.flashcards", category: "notifications")
+    /// 마지막으로 시스템에 설정한 배지 (같으면 다시 알리지 않는다)
+    private var lastBadge: Int?
+    private var pendingBadge: Int?
+    private var isUpdatingBadge = false
+    private var badgeGeneration = 0
+    /// 마지막으로 예약한 알림 목록의 요약. 앱을 다시 켜도 비교할 수 있게 저장해 둔다.
+    private let planSignatureKey = "notificationPlanSignature"
 
     /// 첫 실행 때 알림 권한(.alert, .sound, .badge)을 요청한다.
     func requestAuthorizationOnFirstLaunch() async {
@@ -31,6 +38,7 @@ final class NotificationScheduler {
     /// 2. 앞으로 7일 동안 설정한 시각에 "복습 N장 · 새 카드 M장" 알림을 예약하고
     /// 3. 오늘 다시 볼 학습 카드가 있으면 가장 빠른 due 시각에 하나 더 예약한다.
     func reschedule(context: ModelContext, now: Date = Date()) async {
+        let generation = badgeGeneration
         let settings = AppSettings.current
         let snapshot: StudySnapshot
         do {
@@ -48,6 +56,18 @@ final class NotificationScheduler {
             studyDay: snapshot.studyDay,
             notificationMinutes: settings.notificationMinutes
         )
+
+        // 예약할 알림이 지난번과 같고 그대로 걸려 있으면 지우고 다시 넣지 않는다.
+        // (백그라운드로 갈 때마다, 공부를 마칠 때마다 부르므로 대부분은 바뀐 게 없다.)
+        let signature = Self.signature(of: plans)
+        if UserDefaults.standard.string(forKey: planSignatureKey) == signature {
+            let pending = Set(await center.pendingNotificationRequests().map(\.identifier))
+            if pending == Set(plans.map(\.identifier)) {
+                Perf.log("notifications unchanged (\(plans.count))")
+                if generation == badgeGeneration { await setBadge(snapshot.dueNowCount) }
+                return
+            }
+        }
 
         center.removeAllPendingNotificationRequests()
         let calendar = snapshot.studyDay.calendar
@@ -82,7 +102,8 @@ final class NotificationScheduler {
                 #endif
             }
         }
-        await updateBadge(count: snapshot.dueNowCount)
+        UserDefaults.standard.set(signature, forKey: planSignatureKey)
+        if generation == badgeGeneration { await setBadge(snapshot.dueNowCount) }
 
         #if DEBUG
         let pending = await center.pendingNotificationRequests()
@@ -103,22 +124,43 @@ final class NotificationScheduler {
         #endif
     }
 
-    /// 앱 안에서는 지금 볼 수 있는 카드 수로 배지를 맞춘다.
-    func updateBadge(context: ModelContext) async {
-        let count: Int? = Perf.measure("badge.count") {
-            guard let snapshot = try? StudySnapshot.load(context: context) else { return nil }
-            return snapshot.dueNowCount
+    /// 앱 안에서는 지금 볼 수 있는 카드 수로 배지를 맞춘다(덱 목록을 계산할 때 구한 값).
+    func setBadge(_ count: Int) async {
+        pendingBadge = count
+        guard !isUpdatingBadge else { return }
+        isUpdatingBadge = true
+        defer { isUpdatingBadge = false }
+
+        while let count = pendingBadge {
+            pendingBadge = nil
+            guard count != lastBadge else { continue }
+            let generation = badgeGeneration
+            do {
+                try await center.setBadgeCount(count)
+                if generation == badgeGeneration { lastBadge = count }
+            } catch {
+                logger.error("배지 설정 실패: \(error.localizedDescription, privacy: .public)")
+            }
         }
-        guard let count else { return }
-        await updateBadge(count: count)
     }
 
-    private func updateBadge(count: Int) async {
-        do {
-            try await center.setBadgeCount(count)
-        } catch {
-            logger.error("배지 설정 실패: \(error.localizedDescription, privacy: .public)")
-        }
+    /// 알림이 앱 밖에서 아이콘 배지를 바꿀 수 있다.
+    func invalidateBadge() {
+        badgeGeneration += 1
+        lastBadge = nil
+        pendingBadge = nil
+    }
+
+    /// 복귀 시 공부 화면이 열려 있으면 덱 목록이 배지를 갱신하지 않는다.
+    func refreshInvalidatedBadge(context: ModelContext) async {
+        guard lastBadge == nil, let snapshot = try? StudySnapshot.load(context: context) else { return }
+        await setBadge(snapshot.dueNowCount)
+    }
+
+    /// 알림 목록을 비교하기 위한 요약 (식별자, 울릴 시각, 문구, 배지)
+    private static func signature(of plans: [PlannedNotification]) -> String {
+        plans.map { "\($0.identifier)|\(Int($0.fireDate.timeIntervalSince1970))|\($0.title)|\($0.body)|\($0.badge)" }
+            .joined(separator: "\n")
     }
 }
 

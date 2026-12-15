@@ -8,6 +8,7 @@ Anki `.apkg` 덱을 가져와 FSRS-6으로 복습하고, 정해진 시각에 복
 |---|---|
 | `AnkiKit/` | UI 없는 순수 로직 (Swift Package, iOS 17 / macOS 14). apkg 파서(신형/구형), 템플릿 렌더러, revlog → FSRS 상태 재구성, 재가져오기 병합, 덱별 한도 큐, 알림 계획 |
 | `App/` | 앱 타깃. SwiftData 모델, 화면, 가져오기, 복습 세션, 소리, 알림, 설정 |
+| `App/Resources/NoteExtras.json` | ETS(DAY) 노트 3155개의 예문·해석·동의어 (아래 "예문·동의어") |
 | `project.yml` | XcodeGen 설정. `Flashcards.xcodeproj`는 여기서 생성한다(git에 넣지 않음) |
 
 - 번들 ID: `com.mark.projectc.flashcards` (바꾸지 말 것 — 바꾸면 재설치 때 데이터가 사라진다)
@@ -43,24 +44,44 @@ xcodebuild -project Flashcards.xcodeproj -scheme Flashcards \
 | `-setDefaults "defaultNewCardsPerDay=9999;maximumInterval=21"` | 설정을 저장한다 (다음 실행에도 유지) |
 | `-setDeckNewLimit "ETS(DAY)=70"` / `-setDeckReviewLimit "<덱>=<수\|default>"` | 덱별 하루 한도를 저장한다 |
 | `-printSettings YES` | 현재 설정, 덱 한도, 오늘 공부 요약을 콘솔에 출력 |
+| `-forceNote <노트 ID>` | 첫 카드로 그 노트의 카드를 보여준다 (`-openDeck`과 함께, 화면 확인용) |
 
 실기기에서는 `xcrun devicectl device process launch --console --device <기기> com.mark.projectc.flashcards -- <인자…>`로 넘긴다 (`--` 뒤에).
 
 ### 속도 측정
 
-Debug 빌드는 콘솔에 `PERF …` 줄을 남긴다. 실기기에서는 `Tools/install-iphone.sh --debug`로 설치한 뒤 위 `devicectl … --console`로 실행하면 볼 수 있다.
+Debug 빌드는 콘솔에 `PERF …` 줄을 남긴다. Release 빌드는 `-perfLog YES`로 실행하면 남긴다. 실기기에서는 위 `devicectl … --console … -- -perfLog YES`로 본다.
 
+- `launch → App.init / container / deckList.onAppear / deckList`: 프로세스 시작부터 각 단계까지
+- `open → shown`: 공부 화면을 연 순간부터 첫 카드가 웹뷰에 들어갈 때까지
 - `answer → shown 12ms`: 답 버튼을 누르고 다음 카드가 웹뷰에 들어갈 때까지
 - `showAnswer → shown`: "정답 보기"부터 뒷면이 들어갈 때까지
-- `queue.build`, `card.prepare`, `context.save`, `deckList.reload`, `cache.loadCards`: 구간별 시간
+- `queue.build`, `card.prepare`, `context.save`, `deckList.reload`, `cache.preload`, `webView.create`: 구간별 시간
+- `notifications unchanged`: 알림이 지난번과 같아서 다시 예약하지 않음
 
 Instruments의 Points of Interest에도 같은 구간이 찍힌다(Release 빌드 포함).
 
-카드를 넘길 때 빠른 이유(바꿀 때 지킬 것):
-- 카드 목록은 `QueueCardCache`가 메모리에 들고 있다. 카드 일정을 바꾸는 코드를 새로 넣으면 캐시를 고치거나(`update`) 비워야(`invalidate`) 한다.
-- 웹뷰는 셸 문서를 한 번만 열고 JavaScript로 내용만 바꾼다(`CardRenderer.shellDocument`).
+iPhone 12 시뮬레이터(Debug)의 2026-12-15 측정에서 덱 목록은 약 375ms에 준비됐다. 실행 직후 덱을 열었을 때 첫 카드는 611ms, 덱 목록에서 2초 기다렸다 열면 82ms였다. 실행 직후 진입과 웹뷰 준비 후 진입은 각각 같은 조건끼리 비교한다.
+
+빠르고 배터리를 덜 쓰는 이유(바꿀 때 지킬 것):
+- 카드 목록은 `QueueCardCache`가 메모리에 들고 있다. 카드 일정을 바꾸는 코드를 새로 넣으면 캐시를 고치거나(`update`) 비워야(`invalidate`) 한다. 앱을 켜면 저장소를 연 직후 백그라운드에서 읽기 시작한다(`preload`).
+- 카드 웹뷰는 앱 전체에 하나(`CardWebHost`)다. 덱 목록이 뜬 뒤 미리 만들어 두고 공부 화면마다 다시 쓴다. 셸 문서를 한 번만 열고 JavaScript로 내용만 바꾼다(`CardRenderer.shellDocument`).
 - 저장, 다음 카드 렌더링, 다음 소리 미리 열기는 카드가 화면에 뜬 뒤에 한다(`ReviewSession.cardDidAppear`).
-- 공부 중에는 덱 목록·배지를 다시 계산하지 않는다. 공부 화면을 떠날 때 한 번 한다.
+- 공부 중에는 덱 목록·배지를 다시 계산하지 않는다. 공부 화면을 떠날 때 한 번 한다. 배지는 덱 목록을 계산하면서 구한 값으로, 바뀌었을 때만 시스템에 알린다.
+- 주기적으로 깨어나는 타이머를 두지 않는다. 대기·새벽 4시 갱신은 그 시각까지 한 번 잠드는 `.task`로 하고, 대기 화면의 "N분 후"만 그 화면이 떠 있을 때 1분마다 다시 그린다.
+- 알림은 예약할 내용이 지난번과 같으면 지우고 다시 넣지 않는다. 앞으로 돌아올 때만(백그라운드 → 앞) 숫자를 다시 계산한다(알림 센터를 내렸다 올리는 것은 제외).
+- 예문 파일은 공부 화면을 열 때 백그라운드에서 읽고, 정답을 열 때 붙인다. 오디오 세션은 발음이나 예문을 재생할 때 메인 스레드 밖에서 켜고, 재생이 끝나거나 중단되면 끈다.
+
+### 예문·동의어
+
+덱에는 단어와 뜻만 있어서, 노트마다 토익 예문(1~2개, 품사가 둘이면 품사별로)과 해석, 동의어(0~3개)를 따로 만들어 `App/Resources/NoteExtras.json`에 넣었다(2026-12, Claude 서브 에이전트 8개로 생성하고 자동 검사).
+
+- 노트 ID로 찾는다. 같은 덱을 다시 가져와도 그대로 붙는다. 다른 덱의 노트에는 아무것도 붙지 않는다.
+- 형식: `[{"id": 노트 ID, "word": "hold", "examples": [{"en": "A woman is **holding** a cup.", "ko": "…"}], "synonyms": [{"en": "grip", "ko": "쥐다"}]}]`. `**…**`가 강조할 부분이다. 손으로 고쳐도 되고, 빌드하면 앱에 들어간다.
+- 뒷면 아래에 덱 카드와 같은 모양의 카드로 붙는다(`NoteExtraRenderer`, 클래스는 모두 `pc-`). 앞면에는 안 나온다.
+- 예문 옆 스피커는 기기의 영어 음성으로 읽는다(오프라인). 설정 › 손쉬운 사용 › 읽기 및 말하기 › 음성 › 영어에서 "향상된" 음성을 받으면 그걸 쓴다.
+- 설정 › 카드 › "예문·동의어 보기"로 끌 수 있다.
+- 공부 화면을 열면 백그라운드에서 미리 읽는다(약 1MB, 시뮬레이터 Debug에서 15~20ms).
 
 ## 실기기 설치 (무료 Apple ID)
 
@@ -105,6 +126,9 @@ Tools/install-iphone.sh --debug    # Debug 빌드 (PERF 로그, 디버그 실행
 - [ ] 재생 버튼과 툴바의 스피커(다시 듣기) 버튼을 누르면 다시 나온다
 - [ ] 무음 스위치를 켠 상태에서도 소리가 난다. 설정에서 "무음 모드에서도 소리 재생"을 끄면 무음일 때 안 난다
 - [ ] "정답 보기" → 의미(`v. 들다, 잡다`)가 나오고, 발음이 **다시 나오지 않는다**
+- [ ] 의미 카드 아래에 "예문"(강조된 holding, 한국어 해석)과 "동의어"(grip, grasp) 카드가 보이고, 가로로 넘치지 않는다
+- [ ] 예문 옆 스피커를 누르면 영어로 읽어 준다. 다음 카드로 넘어가면 멈춘다
+- [ ] 설정 › "예문·동의어 보기"를 끄고 공부 화면을 다시 열면 예문 카드가 안 보인다
 - [ ] 버튼 위 간격: 다시 1분 · 어려움 6분 · 알맞음 10분 · 쉬움 며칠
 - [ ] "알맞음" → 다음 카드로 넘어가며 나오던 소리가 멈추고, 새 카드 숫자 −1, 학습 +1
 - [ ] 되돌리기(↶)를 누르면 방금 카드와 숫자가 돌아온다

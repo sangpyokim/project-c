@@ -30,10 +30,13 @@ final class DeckListModel {
     /// 오늘 공부량과 전체 진도
     private(set) var todayStats = TodayStudyStats(cards: 0, newCards: 0, reviews: 0)
     private(set) var overallProgress = StudyProgress(studied: 0, total: 0)
+    /// 지금 볼 수 있는 카드 수 (아이콘 배지)
+    private(set) var dueNowCount = 0
     private(set) var lastError: String?
 
     func reload(context: ModelContext, now: Date = Date()) {
         Perf.measure("deckList.reload") { reloadNow(context: context, now: now) }
+        Perf.launchMilestone("deckList")
     }
 
     private func reloadNow(context: ModelContext, now: Date) {
@@ -82,6 +85,7 @@ final class DeckListModel {
             summary = snapshot.overallSummary
             todayStats = snapshot.todayStats
             overallProgress = snapshot.overallProgress
+            dueNowCount = snapshot.dueNowCount
             deckNames = Dictionary(decks.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
             for root in summary?.availableDeckIds ?? [] where countsById[root] == nil {
                 countsById[root] = queues[root]?.counts ?? snapshot.queue(for: root).counts

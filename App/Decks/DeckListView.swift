@@ -60,9 +60,21 @@ struct DeckListView: View {
             })
         }
         .onAppear(perform: reload)
+        .task {
+            // 첫 화면이 그려진 뒤 공부 화면용 웹뷰를 미리 띄워 둔다(공부 화면을 누르면 바로 카드가 뜨게).
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            CardWebHost.shared.prewarm()
+        }
         // 공부 화면이 위에 있으면 덱 목록은 안 보이므로 돌아올 때(path가 비었을 때) 한 번만 다시 계산한다.
         // 돌아올 때는 path 변경과 공부 끝 신호가 같이 오므로 한 번으로 합친다.
-        .onChange(of: events.dataVersion) { if path.isEmpty { scheduleReload() } }
+        .onChange(of: events.dataVersion) {
+            if path.isEmpty {
+                scheduleReload()
+            } else {
+                Task { await NotificationScheduler.shared.refreshInvalidatedBadge(context: context) }
+            }
+        }
         .onChange(of: path) { if path.isEmpty { scheduleReload() } }
         .onChange(of: events.openSettingsRequest) {
             if events.openSettingsRequest {
@@ -239,7 +251,11 @@ struct DeckListView: View {
     }
 
     private func reload() {
+        Perf.launchMilestone("deckList.onAppear")
         model.reload(context: context)
+        // 덱 목록을 계산하면서 구한 값으로 배지를 맞춘다(바뀌었을 때만 시스템에 알린다).
+        let count = model.dueNowCount
+        Task { await NotificationScheduler.shared.setBadge(count) }
     }
 
     /// 같은 순간에 여러 번 요청돼도 한 번만 다시 계산한다.

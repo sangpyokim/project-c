@@ -159,10 +159,16 @@ public enum CardRenderer {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <style>\(baseCSS)</style>
+    <style>\(NoteExtraRenderer.css)</style>
+    <style>\(deckFixCSS)</style>
     <style id="notetype-css"></style>
     <script>
     function ankiPlaySound(el) {
       try { window.webkit.messageHandlers.sound.postMessage(el.getAttribute('data-sound')); } catch (e) {}
+      return false;
+    }
+    function pcSpeak(el) {
+      try { window.webkit.messageHandlers.speak.postMessage(el.getAttribute('data-text')); } catch (e) {}
       return false;
     }
     function _showCard(page) {
@@ -195,6 +201,11 @@ public enum CardRenderer {
 
     /// 셸 문서에서 카드를 바꾸는 호출. `callAsyncJavaScript`에 `page` 인자로 `CardPage.scriptArgument`를 넘긴다.
     public static let showCardScript = "_showCard(page)"
+
+    /// 덱 CSS 보정. ETS 덱의 `.main-card { word-break: break-all }`은 영어 단어를 글자 중간에서 자른다
+    /// (`responsibilities … inclu/de`, 한글도 `포함된/다`). 단어 단위로 줄을 바꾸고, 한 단어가 칸보다 길 때만 자른다.
+    /// 덱 CSS보다 명시도가 높아야 하므로 `.card .main-card`로 쓴다.
+    static let deckFixCSS = ".card .main-card { word-break: keep-all; overflow-wrap: anywhere; }"
 
     /// 기본 스타일. 모두 `:where()`로 감싸 명시도를 0으로 만들어서 덱 CSS가 항상 이긴다.
     static let baseCSS = """
