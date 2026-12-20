@@ -67,7 +67,7 @@ struct Part5TestView: View {
             ScrollView {
                 Part5QuestionCard(
                     question: questions[index], number: index + 1, selected: chosen[index],
-                    revealed: false, onSelect: choose)
+                    revealed: false, onSelect: choose, showsTypeBeforeReveal: false)
                     .padding(.horizontal, 20)
                     .padding(.vertical, 16)
             }

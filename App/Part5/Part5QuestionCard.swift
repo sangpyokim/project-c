@@ -12,6 +12,8 @@ struct Part5QuestionCard: View {
     let revealed: Bool
     /// nil이면 보기를 누를 수 없다(지난 문제 보기)
     var onSelect: ((Int) -> Void)? = nil
+    /// 채점 전에도 유형(어휘, 품사 …)을 보여줄지. 실전에서는 실제 시험처럼 숨긴다.
+    var showsTypeBeforeReveal = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -21,13 +23,15 @@ struct Part5QuestionCard: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
                 }
-                // 세부 유형(부사 자리 등)은 답을 알려 주는 셈이라 채점한 뒤에만 보여준다.
-                Text(revealed ? question.skill.map { "\(question.type.title) · \($0.title)" } ?? question.type.title : question.type.title)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color.accentColor)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Color.accentColor.opacity(0.12), in: Capsule())
+                if revealed || showsTypeBeforeReveal {
+                    // 세부 유형(부사 자리 등)은 답을 알려 주는 셈이라 채점한 뒤에만 보여준다.
+                    Text(revealed ? question.skill.map { "\(question.type.title) · \($0.title)" } ?? question.type.title : question.type.title)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Color.accentColor.opacity(0.12), in: Capsule())
+                }
             }
 
             Text(sentence)
