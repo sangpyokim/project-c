@@ -12,6 +12,9 @@ enum Part5Route: Hashable {
 
 /// Part 5 탭 첫 화면: 오늘 기록, 풀기 방식, 유형별 정답률, 실전 기록
 struct Part5HomeView: View {
+    /// 토익 탭에서 고른 파트 (제목 자리의 선택 막대로 Part 6·7로 옮긴다)
+    @Binding var selection: ToeicPart
+
     @State private var library = Part5Library.shared
     @State private var path: [Part5Route] = []
 
@@ -19,6 +22,10 @@ struct Part5HomeView: View {
         NavigationStack(path: $path) {
             content
                 .navigationTitle("Part 5")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .principal) { ToeicPartPicker(selection: $selection) }
+                }
                 .navigationDestination(for: Part5Route.self, destination: destination)
         }
         .task {
