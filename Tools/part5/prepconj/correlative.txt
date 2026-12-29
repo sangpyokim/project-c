@@ -1,0 +1,54 @@
+@01 both|둘 다|뒤의 and와 짝을 이루어 두 항목을 모두 포함한다. either는 or, neither는 nor와 쓴다.|either,neither,whether,each,not only,one
+The job requires _ accuracy and speed.|이 일에는 정확성과 속도가 모두 필요하다.
+_ the invoice and the receipt must be attached.|청구서와 영수증을 둘 다 첨부해야 한다.
+Our store sells _ new and used bicycles.|우리 매장은 새 자전거와 중고 자전거를 모두 판다.
+You may attend _ the lecture and the workshop on one ticket.|표 한 장으로 강연과 워크숍에 모두 참석할 수 있다.
+@02 and|그리고|앞의 both와 짝이 되어 같은 문법 형태의 두 항목을 연결한다. or는 선택을 나타낸다.|or,nor,but,yet,so
+Both the kitchen _ the dining room need repairs.|주방과 식당 모두 수리가 필요하다.
+The award recognizes both creativity _ technical skill.|이 상은 창의력과 기술력을 모두 인정한다.
+Clients can both view _ edit their profiles.|고객은 프로필을 조회하고 편집할 수 있다.
+We operate both domestically _ internationally throughout the year.|우리는 연중 국내와 해외 모두에서 영업한다.
+@03 either|둘 중 하나|둘 중 하나를 고르는 either A or B 구조다. both는 and, neither는 nor와 짝을 이룬다.|both,neither,each,every,neither of
+Please select _ the morning or the afternoon session, but not both.|오전과 오후 중 하나의 회차만 선택하세요.
+You can pay _ online or in person.|온라인이나 현장에서 결제할 수 있다.
+The team will travel _ by rail or by bus.|팀은 철도나 버스로 이동할 것이다.
+Use _ a pen or a pencil to complete the survey.|펜이나 연필로 설문지를 작성하세요.
+@04 or|또는|either 뒤에서 두 가지 선택지를 잇는다. 부정 짝인 neither와 nor를 혼동하지 않는다.|nor,and,but,yet,so
+Choose either soup _ salad as your starter.|전채로 수프나 샐러드 중 하나를 고르세요.
+The parcel will arrive either today _ tomorrow.|소포는 오늘이나 내일 도착할 것이다.
+You may either wait here _ return later.|여기서 기다리거나 나중에 돌아와도 된다.
+Tickets are available either at reception _ through our website.|표는 안내 데스크나 웹사이트에서 구할 수 있다.
+@05 neither|둘 다 아닌|뒤의 nor를 보고 두 항목 모두 부정하는 짝을 찾는다. either는 or를 취한다.|either,both,whether,each,every,not only
+_ the manager nor her assistant was available.|관리자도 비서도 자리에 없었다.
+This material is _ waterproof nor heat resistant.|이 소재는 방수도 내열도 되지 않는다.
+The ticket includes _ meals nor overnight accommodation.|표에는 식사도 숙박도 포함되지 않는다.
+We have received _ a reply nor a refund.|우리는 답변도 환불도 받지 못했다.
+@06 nor|~도 아닌|앞의 neither와 짝이 되어 두 요소를 모두 부정한다. 긍정 선택의 or와 구별한다.|and,but,so,yet,or
+Neither cash _ checks are accepted here.|이곳은 현금도 수표도 받지 않는다.
+The proposal was neither practical _ affordable.|제안은 실용적이지도 경제적이지도 않았다.
+Our guide neither read _ spoke the local language.|안내원은 현지어를 읽지도 말하지도 못했다.
+Neither the supplier _ the buyer signed the amendment.|공급자도 구매자도 수정안에 서명하지 않았다.
+@07 not only|~뿐만 아니라|뒤의 but also와 짝을 이루어 뒤의 요소를 강조한다. both는 and와 연결한다.|both,either,neither,whether,each,every
+The renovation improved _ safety but also comfort.|개보수로 안전뿐 아니라 편의성도 향상됐다.
+The guide speaks _ French but also Arabic.|안내원은 프랑스어뿐 아니라 아랍어도 구사한다.
+Our service is _ fast but also reliable.|우리 서비스는 빠를 뿐 아니라 믿을 만하다.
+The machine _ sorts letters but also seals envelopes.|이 기계는 편지를 분류할 뿐 아니라 봉투도 봉한다.
+@08 but|그러나, ~뿐 아니라|앞의 not only와 뒤의 also를 연결하는 not only A but also B 구문이다. nor는 neither와 짝을 이룬다.|nor,or,so,for,unless
+The bakery serves not only bread _ also hot meals.|빵집은 빵뿐 아니라 따뜻한 식사도 제공한다.
+This change benefits not only staff _ also visitors.|이 변화는 직원뿐 아니라 방문객에게도 이롭다.
+The device not only measures temperature _ also records humidity.|기기는 온도를 측정할 뿐 아니라 습도도 기록한다.
+Our coordinator is not only organized _ also remarkably patient.|담당자는 체계적일 뿐 아니라 인내심도 대단하다.
+@09 whether|~인지 아닌지|두 가능성 중 무엇인지 묻는 간접 의문문에서 whether A or B를 쓴다. either는 의문절을 이끌지 않는다.|either,neither,both,not only,each,neither of
+Please confirm _ you will attend or not.|참석하실지 여부를 확인해 주세요.
+We have yet to decide _ to rent or buy the equipment.|장비를 빌릴지 살지 아직 결정하지 않았다.
+Can you tell me _ the fare includes tax or not?|운임에 세금이 포함되는지 알려 주시겠어요?
+The survey asks _ customers prefer delivery or pickup.|설문은 고객이 배송과 직접 수령 중 무엇을 선호하는지 묻는다.
+@10 so|그래서|앞 절이 원인이고 뒤 절은 그 결과다. 쉼표 하나만으로 두 독립절을 이을 때 접속부사 therefore는 쓸 수 없다.|yet,nor,or,therefore,however
+The last bus had departed, _ we took a taxi instead.|막차가 떠나서 우리는 대신 택시를 탔다.
+The printer ran out of ink, _ I replaced the cartridge.|프린터 잉크가 떨어져 카트리지를 교체했다.
+Every seat was taken, _ we had to stand.|모든 좌석에 사람이 있어 우리는 서 있어야 했다.
+The road was flooded, _ the driver chose a detour.|길이 침수돼 운전자는 우회로를 택했다.
+@11 as well as|~뿐만 아니라|두 항목을 함께 포함하는 덧셈 관계다. instead of는 하나를 다른 것으로 대체한다.|instead of,rather than,except for,whereas,unless
+The fee covers dinner _ lunch, giving you two meals.|요금은 점심뿐 아니라 저녁까지 두 끼를 포함한다.
+We repair phones _ laptops, offering service for both devices.|우리는 노트북과 휴대폰 두 기기를 모두 수리한다.
+The pass includes rail _ bus travel, so both modes are covered.|이용권에 버스와 철도 이용이 모두 포함된다.

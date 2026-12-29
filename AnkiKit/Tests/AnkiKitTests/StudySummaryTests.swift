@@ -95,11 +95,10 @@ final class StudySummaryTests: XCTestCase {
         ]
         let summary = overall(cards, now: now)
         XCTAssertEqual(summary.status, .waiting)
-        // 21:00:30 − 20분 = 20:40:30 → 분 단위 올림 20:41. 그때 큐에 들어오는 카드는 21:01까지 due인 2장
-        XCTAssertEqual(summary.nextLearning, .init(availableAt: at(2, 20, 41), count: 2))
+        XCTAssertEqual(summary.nextLearning, .init(availableAt: at(2, 21, 0, 30), count: 1))
         let next = try XCTUnwrap(summary.nextLearning)
-        XCTAssertEqual(StudySummaryText.nextLearning(next, calendar: calendar), "오후 8시 41분에 2장 다시 보기")
-        XCTAssertEqual(summary.refreshAt, at(2, 20, 41))
+        XCTAssertEqual(StudySummaryText.nextLearning(next, calendar: calendar), "오후 9시 0분 30초에 1장 다시 보기")
+        XCTAssertEqual(summary.refreshAt, at(2, 21, 0, 30))
     }
 
     func test_복습_화면의_덱_요약은_그_덱과_하위_덱만_센다() {
@@ -111,32 +110,20 @@ final class StudySummaryTests: XCTestCase {
         ]
         let summary = StudySummaryBuilder.deck(day1, hierarchy: hierarchy(), cards: cards, doneToday: [], now: now, studyDay: studyDay)
         XCTAssertEqual(summary.status, .waiting)
-        XCTAssertEqual(summary.nextLearning, .init(availableAt: at(2, 20, 40), count: 1))
+        XCTAssertEqual(summary.nextLearning, .init(availableAt: at(2, 21), count: 1))
         XCTAssertEqual(summary.current.total, 0)
     }
 
-    // MARK: 20분 앞당김 경계
-
-    func test_20분_이내_학습_카드는_지금_볼_카드로_세고_다음_학습에는_넣지_않는다() {
-        let now = at(2, 20)
-        let exactly20 = QueueCard(id: 1, deckId: day1, state: .learning, due: now.addingTimeInterval(20 * 60))
-        let after20 = QueueCard(id: 2, deckId: day1, state: .learning, due: now.addingTimeInterval(20 * 60 + 1))
-
-        let onlyNear = overall([exactly20], now: now)
-        XCTAssertEqual(onlyNear.status, .available)
-        XCTAssertEqual(onlyNear.current.learningCount, 1)
-        XCTAssertNil(onlyNear.nextLearning)
-
-        let onlyFar = overall([after20], now: now)
-        XCTAssertEqual(onlyFar.status, .waiting)
-        XCTAssertEqual(onlyFar.current.total, 0)
-        XCTAssertEqual(onlyFar.nextLearning?.count, 1)
-
-        // 둘 다 있으면 같은 카드를 두 번 세지 않는다.
-        let both = overall([exactly20, after20], now: now)
-        XCTAssertEqual(both.status, .available)
-        XCTAssertEqual(both.current.learningCount, 1)
-        XCTAssertEqual(both.nextLearning?.count, 1)
+    func testLearningStartsExactlyWhenDue() {
+        let due = at(2, 20, 1, 37)
+        let cards = [QueueCard(id: 1, deckId: day1, state: .learning, due: due)]
+        let before = overall(cards, now: due.addingTimeInterval(-1))
+        XCTAssertEqual(before.status, .waiting)
+        XCTAssertEqual(before.refreshAt, due)
+        XCTAssertEqual(before.current.learningCount, 0)
+        let ready = overall(cards, now: due)
+        XCTAssertEqual(ready.current.learningCount, 1)
+        XCTAssertNil(ready.nextLearning)
     }
 
     // MARK: 오늘 완료
@@ -209,7 +196,7 @@ final class StudySummaryTests: XCTestCase {
 
         let sameDay = overall([QueueCard(id: 1, deckId: day1, state: .learning, due: at(3, 3, 50))], now: now)
         XCTAssertEqual(sameDay.status, .waiting)
-        XCTAssertEqual(sameDay.nextLearning?.availableAt, at(3, 3, 30))
+        XCTAssertEqual(sameDay.nextLearning?.availableAt, at(3, 3, 50))
     }
 
     // MARK: 문구

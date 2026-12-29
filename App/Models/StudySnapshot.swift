@@ -78,14 +78,15 @@ struct StudySnapshot {
         )
     }
 
-    func queue(for deckId: Int64) -> StudyQueue {
+    func queue(for deckId: Int64, sessionStart: Date? = nil) -> StudyQueue {
         StudyQueueBuilder.build(
             root: deckId,
             hierarchy: hierarchy,
             cards: cards,
             doneToday: doneToday,
             now: now,
-            dayEnd: studyDay.end(of: now)
+            dayEnd: studyDay.end(of: now),
+            sessionStart: sessionStart
         )
     }
 

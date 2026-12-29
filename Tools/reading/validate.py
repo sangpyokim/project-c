@@ -161,8 +161,10 @@ def check_set(item, chunk):
     where = item.get("id", "?") if isinstance(item, dict) else "?"
     if not isinstance(item, dict):
         err(where, "세트가 객체가 아님"); return
-    if set(item) != {"id", "part", "passages", "questions"}:
-        err(where, f"키는 id, part, passages, questions (지금 {sorted(item)})"); return
+    if set(item) - {"advanced"} != {"id", "part", "passages", "questions"}:
+        err(where, f"키는 id, part, passages, questions와 선택 사항 advanced (지금 {sorted(item)})"); return
+    if not isinstance(item.get("advanced", False), bool):
+        err(where, "advanced는 true 또는 false")
     if not re.fullmatch(r"[asm]\d\d-\d\d", str(item["id"])): err(where, "id는 <묶음>-NN (예: s01-03)")
     elif chunk and not item["id"].startswith(chunk + "-"): err(where, f"id가 묶음 {chunk}과 다름")
     part = item["part"]

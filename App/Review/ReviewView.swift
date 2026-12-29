@@ -91,7 +91,7 @@ struct ReviewView: View {
         .task(id: waitingUntil) {
             guard let until = waitingUntil else { return }
             let delay = until.timeIntervalSinceNow
-            if delay > 0 { try? await Task.sleep(for: .seconds(delay + 1)) }
+            if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
             guard !Task.isCancelled else { return }
             session?.loadNext()
         }
@@ -236,19 +236,15 @@ struct ReviewView: View {
         return nil
     }
 
-    /// 남은 분은 대기 화면이 떠 있을 때만 1분마다 다시 그린다(공부 중에는 타이머를 돌리지 않는다).
     private func waitingView(until: Date) -> some View {
-        TimelineView(.everyMinute) { context in
-            let minutes = max(1, Int(ceil(until.timeIntervalSince(context.date) / 60)))
-            ContentUnavailableView {
-                if let next = session?.summary?.nextLearning {
-                    NextLearningLabel(next: next)
-                } else {
-                    Label("\(minutes)분 후 다시", systemImage: "hourglass")
-                }
-            } description: {
-                Text("지금은 볼 카드가 없습니다. 약 \(minutes)분 뒤에 학습 중인 카드를 다시 보여드릴게요.")
+        ContentUnavailableView {
+            if let next = session?.summary?.nextLearning {
+                NextLearningLabel(next: next)
+            } else {
+                Label("다음 카드 대기 중", systemImage: "hourglass")
             }
+        } description: {
+            Text("다음 카드까지 \(until, style: .timer)")
         }
     }
 

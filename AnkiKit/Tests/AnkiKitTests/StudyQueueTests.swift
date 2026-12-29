@@ -129,7 +129,29 @@ final class StudyQueueTests: XCTestCase {
         XCTAssertEqual(queue.reviews, [1, 2, 4], "01.핵심 복습 한도 2 → id 3은 빠진다")
     }
 
-    func testQueuePriorityAndLearnAhead() {
+    func testNewStepsTakePriorityAtDeadline() throws {
+        let fsrs = SchedulerFactory.makeFSRS()
+        for (rating, seconds) in [(Rating.again, 60.0), (.hard, 360.0)] {
+            let item = try ReviewScheduling.answer(card: Card(due: now), rating: rating, answeredAt: now, fsrs: fsrs)
+            XCTAssertEqual(item.card.due, now.addingTimeInterval(seconds))
+            let cards = [
+                QueueCard(id: 1, deckId: coreDay1, state: .learning, due: now.addingTimeInterval(-60)),
+                QueueCard(id: 4, deckId: coreDay1, state: .relearning, due: now.addingTimeInterval(30)),
+                QueueCard(id: 2, deckId: coreDay2, state: item.card.state, due: item.card.due),
+                QueueCard(id: 3, deckId: coreDay2, state: .new, due: now),
+            ]
+            func queue(_ offset: Double, start: Date? = nil) -> StudyQueue {
+                StudyQueueBuilder.build(root: root, hierarchy: hierarchy(), cards: cards,
+                    doneToday: [DoneReview(deckId: coreDay2, stateBefore: .new, cardId: 2)],
+                    now: now.addingTimeInterval(offset), dayEnd: dayEnd, sessionStart: start)
+            }
+            XCTAssertEqual(queue(seconds - 0.1, start: now).nextCardId, 4)
+            XCTAssertEqual(queue(seconds, start: now).learningDue, [2, 4, 1])
+            XCTAssertEqual(queue(seconds + 1).nextCardId, 2)
+        }
+    }
+
+    func testQueuePriorityAndWaiting() {
         let cards = [
             QueueCard(id: 10, deckId: coreDay1, state: .new, due: now, newPosition: 0),
             QueueCard(id: 20, deckId: coreDay1, state: .review, due: now.addingTimeInterval(-100)),
@@ -142,14 +164,13 @@ final class StudyQueueTests: XCTestCase {
         XCTAssertEqual(queue.learningDue, [31, 30])
         XCTAssertEqual(queue.reviews, [20])
         XCTAssertEqual(queue.newCards, [10])
-        XCTAssertEqual(queue.learnAhead, [40])
-        XCTAssertEqual(queue.laterLearningDue, now.addingTimeInterval(3600))
+        XCTAssertEqual(queue.laterLearningDues, [cards[4].due, cards[5].due])
         XCTAssertEqual(queue.nextCardId, 31)
-        XCTAssertEqual(queue.counts, DeckCounts(newCount: 1, learningCount: 3, reviewCount: 1))
+        XCTAssertEqual(queue.counts, DeckCounts(newCount: 1, learningCount: 2, reviewCount: 1))
 
-        // 학습 카드만 남으면 20분 이내 카드를 앞당겨 보여준다.
+        // 학습 카드만 남아도 예정 시각을 지킨다.
         let onlyLearning = StudyQueueBuilder.build(root: root, hierarchy: hierarchy(), cards: [cards[4], cards[5]], doneToday: [], now: now, dayEnd: dayEnd)
-        XCTAssertEqual(onlyLearning.nextCardId, 40)
+        XCTAssertNil(onlyLearning.nextCardId)
 
         // 나중에 볼 학습 카드뿐이면 다음 카드가 없고 대기 시각이 있다.
         let waiting = StudyQueueBuilder.build(root: root, hierarchy: hierarchy(), cards: [cards[5]], doneToday: [], now: now, dayEnd: dayEnd)

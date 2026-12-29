@@ -12,35 +12,30 @@ enum Part5Route: Hashable {
 
 /// Part 5 탭 첫 화면: 오늘 기록, 풀기 방식, 유형별 정답률, 실전 기록
 struct Part5HomeView: View {
-    /// 토익 탭에서 고른 파트 (제목 자리의 선택 막대로 Part 6·7로 옮긴다)
-    @Binding var selection: ToeicPart
+    /// 토익 탭의 내비게이션 경로 (스택과 파트 선택 막대는 ToeicTabView에 있다)
+    @Binding var path: NavigationPath
 
     @State private var library = Part5Library.shared
-    @State private var path: [Part5Route] = []
+    #if DEBUG
+    @State private var openedDebugRoute = false
+    #endif
 
     var body: some View {
-        NavigationStack(path: $path) {
-            content
-                .navigationTitle("Part 5")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .principal) { ToeicPartPicker(selection: $selection) }
-                }
-                .navigationDestination(for: Part5Route.self, destination: destination)
-        }
-        .task {
-            let tabStart = Perf.now()
-            let firstOpen = library.state == .idle
-            await library.loadIfNeeded()
-            if firstOpen { FrameProbe.log("part5.tab", since: tabStart) }
-            #if DEBUG
-            // -part5RouteAfter <초>: 홈을 잠깐 보여준 뒤 연다 (사람이 누르는 것처럼, 속도 측정용)
-            let delay = UserDefaults.standard.double(forKey: "part5RouteAfter")
-            if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
-            openDebugRoute()
-            #endif
-        }
-        .onAppear { library.refreshIfDayChanged() }
+        content
+            .task {
+                let tabStart = Perf.now()
+                let firstOpen = library.state == .idle
+                await library.loadIfNeeded()
+                guard !Task.isCancelled, library.state == .ready else { return }
+                if firstOpen { FrameProbe.log("part5.tab", since: tabStart) }
+                #if DEBUG
+                // -part5RouteAfter <초>: 홈을 잠깐 보여준 뒤 연다 (사람이 누르는 것처럼, 속도 측정용)
+                let delay = UserDefaults.standard.double(forKey: "part5RouteAfter")
+                if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
+                if !Task.isCancelled { openDebugRoute() }
+                #endif
+            }
+            .onAppear { library.refreshIfDayChanged() }
     }
 
     @ViewBuilder
@@ -222,7 +217,7 @@ struct Part5HomeView: View {
     // MARK: 화면 이동
 
     @ViewBuilder
-    private func destination(_ route: Part5Route) -> some View {
+    static func destination(_ route: Part5Route) -> some View {
         switch route {
         case .session(let kind):
             Part5SessionView(kind: kind)
@@ -233,7 +228,7 @@ struct Part5HomeView: View {
         case .analysis:
             Part5AnalysisView()
         case .question(let id, let chosen):
-            if let question = library.bank.question(id) {
+            if let question = Part5Library.shared.bank.question(id) {
                 ScrollView {
                     Part5QuestionCard(question: question, selected: chosen, revealed: true)
                         .padding(.horizontal, 20)
@@ -249,14 +244,18 @@ struct Part5HomeView: View {
     #if DEBUG
     /// -part5Route practice|test|review|<유형> : Part 5 탭에서 바로 그 화면을 연다 (시뮬레이터 확인용)
     private func openDebugRoute() {
-        guard path.isEmpty, let value = UserDefaults.standard.string(forKey: "part5Route"), !value.isEmpty else { return }
+        guard !openedDebugRoute, path.isEmpty, let value = UserDefaults.standard.string(forKey: "part5Route"), !value.isEmpty else { return }
+        let route: Part5Route?
         switch value {
-        case "practice": path = [.session(.practice(nil))]
-        case "test": path = [.test]
-        case "review": path = [.session(.review)]
-        case "analysis": path = [.analysis]
-        default:
-            if let type = Part5Type(rawValue: value) { path = [.session(.practice(type))] }
+        case "practice": route = .session(.practice(nil))
+        case "test": route = .test
+        case "review": route = .session(.review)
+        case "analysis": route = .analysis
+        default: route = Part5Type(rawValue: value).map { .session(.practice($0)) }
+        }
+        if let route {
+            openedDebugRoute = true
+            path.append(route)
         }
     }
     #endif

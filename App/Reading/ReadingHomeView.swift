@@ -4,29 +4,25 @@ import ToeicKit
 /// Part 6·7 첫 화면: 오늘 기록, 풀기 방식, 유형별 정답률, 실전 기록
 struct ReadingHomeView: View {
     let part: ReadingPart
-    @Binding var selection: ToeicPart
+    /// 토익 탭의 내비게이션 경로 (스택과 파트 선택 막대는 ToeicTabView에 있다)
+    @Binding var path: NavigationPath
 
     @State private var library = ReadingLibrary.shared
-    @State private var path: [ReadingRoute] = []
+    #if DEBUG
+    @State private var openedDebugRoute = false
+    #endif
     @AppStorage("readingFindEvidence") private var findsEvidence = true
 
     var body: some View {
-        NavigationStack(path: $path) {
-            content
-                .navigationTitle(part.title)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .principal) { ToeicPartPicker(selection: $selection) }
-                }
-                .navigationDestination(for: ReadingRoute.self, destination: destination)
-        }
-        .task {
-            await library.loadIfNeeded()
-            #if DEBUG
-            openDebugRoute()
-            #endif
-        }
-        .onAppear { library.refreshIfDayChanged() }
+        content
+            .task {
+                await library.loadIfNeeded()
+                #if DEBUG
+                guard !Task.isCancelled, library.state == .ready else { return }
+                openDebugRoute()
+                #endif
+            }
+            .onAppear { library.refreshIfDayChanged() }
     }
 
     @ViewBuilder
@@ -59,6 +55,12 @@ struct ReadingHomeView: View {
             Section("풀기") {
                 NavigationLink(value: ReadingRoute.session(part: part, filter: .all, title: "연습")) {
                     modeRow(icon: "pencil", tint: .blue, title: "연습", detail: "지문 하나씩 풀고 근거와 해설 보기")
+                }
+                if let count = library.advancedCounts[part], count > 0 {
+                    NavigationLink(value: ReadingRoute.session(part: part, filter: ReadingFilter(advancedOnly: true), title: "고난도 연습")) {
+                        modeRow(icon: "mountain.2", tint: .indigo, title: "고난도 연습",
+                                detail: part == .part6 ? "문맥과 시점으로 빈칸 채우기 · \(count)문제" : "추론과 지문 간 단서 연결하기 · \(count)문제")
+                    }
                 }
                 ForEach(ReadingTestPlan.plans(for: part)) { plan in
                     NavigationLink(value: ReadingRoute.test(planId: plan.id)) {
@@ -243,7 +245,7 @@ struct ReadingHomeView: View {
     // MARK: 화면 이동
 
     @ViewBuilder
-    private func destination(_ route: ReadingRoute) -> some View {
+    static func destination(_ route: ReadingRoute) -> some View {
         switch route {
         case .session(let part, let filter, let title):
             ReadingSessionView(part: part, filter: filter, title: title)
@@ -263,22 +265,30 @@ struct ReadingHomeView: View {
     }
 
     #if DEBUG
-    /// -readingRoute practice|test|full|analysis|wrong|expressions : 그 화면을 바로 연다 (시뮬레이터 확인용)
+    /// -readingRoute practice|advanced|test|full|analysis|wrong|expressions : 그 화면을 바로 연다 (시뮬레이터 확인용)
     private func openDebugRoute() {
-        guard path.isEmpty, let value = UserDefaults.standard.string(forKey: "readingRoute"), !value.isEmpty else { return }
+        guard !openedDebugRoute, path.isEmpty, let value = UserDefaults.standard.string(forKey: "readingRoute"), !value.isEmpty else { return }
+        let route: ReadingRoute?
         switch value {
-        case "practice": path = [.session(part: part, filter: .all, title: "연습")]
-        case "test": path = [.test(planId: ReadingTestPlan.plans(for: part)[0].id)]
-        case "full": path = [.test(planId: ReadingTestPlan.plans(for: part).last!.id)]
-        case "analysis": path = [.analysis(part)]
-        case "wrong": path = [.wrongList(part)]
-        case "expressions": path = [.expressions]
+        case "practice": route = .session(part: part, filter: .all, title: "연습")
+        case "advanced": route = .session(part: part, filter: ReadingFilter(advancedOnly: true), title: "고난도 연습")
+        case "test": route = ReadingTestPlan.plans(for: part).first.map { .test(planId: $0.id) }
+        case "full": route = ReadingTestPlan.plans(for: part).last.map { .test(planId: $0.id) }
+        case "analysis": route = .analysis(part)
+        case "wrong": route = .wrongList(part)
+        case "expressions": route = .expressions
         default:
             if let layout = ["double": ReadingLayout.double, "triple": .triple][value] {
-                path = [.session(part: part, filter: ReadingFilter(layout: layout), title: layout.title)]
+                route = .session(part: part, filter: ReadingFilter(layout: layout), title: layout.title)
             } else if let skill = ReadingSkill(rawValue: value) {
-                path = [.session(part: part, filter: ReadingFilter(skills: [skill]), title: skill.title)]
+                route = .session(part: part, filter: ReadingFilter(skills: [skill]), title: skill.title)
+            } else {
+                route = nil
             }
+        }
+        if let route {
+            openedDebugRoute = true
+            path.append(route)
         }
     }
     #endif

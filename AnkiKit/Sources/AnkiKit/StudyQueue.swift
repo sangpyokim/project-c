@@ -169,28 +169,23 @@ public struct StudyQueue: Sendable, Equatable {
     public var reviews: [Int64]
     /// 새 카드 (한도 반영, 새 카드 순서대로)
     public var newCards: [Int64]
-    /// 20분 이내에 due가 되는 학습 카드. 다른 카드가 없을 때 앞당겨 보여준다.
-    public var learnAhead: [Int64]
-    /// 그보다 나중(오늘 학습일 안)에 다시 볼 학습 카드들의 due (오름차순).
-    /// 20분 이내 카드(learnAhead)와 겹치지 않는다.
+    /// 오늘 학습일 안에 다시 볼 학습 카드들의 due (오름차순).
     public var laterLearningDues: [Date]
 
     /// 그중 가장 빠른 due
     public var laterLearningDue: Date? { laterLearningDues.first }
 
     public var counts: DeckCounts {
-        DeckCounts(newCount: newCards.count, learningCount: learningDue.count + learnAhead.count, reviewCount: reviews.count)
+        DeckCounts(newCount: newCards.count, learningCount: learningDue.count, reviewCount: reviews.count)
     }
 
-    /// 다음에 보여줄 카드: 지금 due인 학습 → 복습 → 새 카드 → 20분 이내 학습 순서.
+    /// 다음에 보여줄 카드: 지금 due인 학습 → 복습 → 새 카드 순서.
     public var nextCardId: Int64? {
-        learningDue.first ?? reviews.first ?? newCards.first ?? learnAhead.first
+        learningDue.first ?? reviews.first ?? newCards.first
     }
 }
 
 public enum StudyQueueBuilder {
-    public static let learnAheadLimit: TimeInterval = 20 * 60
-
     /// 덱 하나(`root`, 하위 덱 포함)의 큐를 계산한다.
     /// 하위 덱 C의 카드는 root에서 C까지 경로의 모든 덱에 남은 한도가 1 이상일 때만 나온다.
     public static func build(
@@ -200,16 +195,18 @@ public enum StudyQueueBuilder {
         doneToday: [DoneReview],
         now: Date,
         dayEnd: Date,
-        learnAhead: TimeInterval = learnAheadLimit
+        sessionStart: Date? = nil
     ) -> StudyQueue {
         let subtree = hierarchy.subtree(of: root)
 
         // 덱마다 오늘 한 개수 (하위 덱 기록 포함)
+        var introducedToday = Set<Int64>()
         var doneNew: [Int64: Int] = [:]
         var doneReview: [Int64: Int] = [:]
         for record in doneToday {
             // root 밖(상위·형제) 덱의 기록은 세지 않는다.
             guard let path = hierarchy.path(from: record.deckId, upTo: root) else { continue }
+            if record.stateBefore == .new, let id = record.cardId { introducedToday.insert(id) }
             for deckId in path {
                 switch record.stateBefore {
                 case .new: doneNew[deckId, default: 0] += 1
@@ -228,19 +225,15 @@ public enum StudyQueueBuilder {
         }
 
         var learningDue: [QueueCard] = []
-        var learnAheadCards: [QueueCard] = []
         var laterLearning: [Date] = []
         var reviewCandidates: [QueueCard] = []
         var newCandidates: [QueueCard] = []
 
-        let learnAheadCutoff = now.addingTimeInterval(learnAhead)
         for card in cards where !card.isSuspended && subtree.contains(card.deckId) {
             switch card.state {
             case .learning, .relearning:
                 if card.due <= now {
                     learningDue.append(card)
-                } else if card.due <= learnAheadCutoff {
-                    learnAheadCards.append(card)
                 } else if card.due < dayEnd {
                     laterLearning.append(card.due)
                 }
@@ -267,8 +260,14 @@ public enum StudyQueueBuilder {
 
         reviewCandidates.sort { ($0.due, $0.id) < ($1.due, $1.id) }
         newCandidates.sort { ($0.newPosition, $0.id) < ($1.newPosition, $1.id) }
-        learningDue.sort { ($0.due, $0.id) < ($1.due, $1.id) }
-        learnAheadCards.sort { ($0.due, $0.id) < ($1.due, $1.id) }
+        // 이번 세션 중 시간이 된 카드부터 처리한다. 다시 열어도 오늘 처음 배운
+        // 카드는 이전부터 밀린 학습 카드 뒤로 밀리지 않는다. 같은 그룹은 예정 시각 순.
+        func priority(_ card: QueueCard) -> Int {
+            let isNew = introducedToday.contains(card.id)
+            if let sessionStart, card.due >= sessionStart { return isNew ? 0 : 1 }
+            return isNew ? 2 : 3
+        }
+        learningDue.sort { (priority($0), $0.due, $0.id) < (priority($1), $1.due, $1.id) }
 
         let reviews = take(reviewCandidates, remaining: &remainingReview)
         let newCards = take(newCandidates, remaining: &remainingNew)
@@ -277,7 +276,6 @@ public enum StudyQueueBuilder {
             learningDue: learningDue.map(\.id),
             reviews: reviews,
             newCards: newCards,
-            learnAhead: learnAheadCards.map(\.id),
             laterLearningDues: laterLearning.sorted()
         )
     }

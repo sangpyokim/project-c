@@ -128,6 +128,6 @@ final class AnswerTimingTests: XCTestCase {
             now: answeredAt.addingTimeInterval(1), dayEnd: answeredAt.addingTimeInterval(3600)
         )
         XCTAssertEqual(queue.nextCardId, 2, "새 카드가 먼저 나와야 한다")
-        XCTAssertEqual(queue.learnAhead, [1])
+        XCTAssertEqual(queue.laterLearningDue, result.card.due)
     }
 }

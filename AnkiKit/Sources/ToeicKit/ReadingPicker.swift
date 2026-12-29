@@ -6,16 +6,19 @@ public struct ReadingFilter: Sendable, Hashable {
     public var skills: Set<ReadingSkill>?
     public var layout: ReadingLayout?
     public var kind: PassageKind?
+    public var advancedOnly: Bool
 
-    public init(skills: Set<ReadingSkill>? = nil, layout: ReadingLayout? = nil, kind: PassageKind? = nil) {
+    public init(skills: Set<ReadingSkill>? = nil, layout: ReadingLayout? = nil, kind: PassageKind? = nil, advancedOnly: Bool = false) {
         self.skills = skills
         self.layout = layout
         self.kind = kind
+        self.advancedOnly = advancedOnly
     }
 
     public static let all = ReadingFilter()
 
     func matches(_ set: ReadingSet) -> Bool {
+        if advancedOnly && !set.isAdvanced { return false }
         if let layout, set.layout != layout { return false }
         if let kind, !set.passages.contains(where: { $0.kind == kind }) { return false }
         if let skills, skillCount(in: set, skills) == 0 { return false }
@@ -95,7 +98,7 @@ public enum ReadingPicker {
     }
 
     /// 실전: 구성에 맞춰 안 푼 세트부터 고른다. 실제 시험처럼 단일 지문(문제 수가 적은 것부터), 이중, 삼중 순서로 낸다.
-    /// 원하는 문제 수의 세트가 모자라면 다른 문제 수의 세트, 그래도 모자라면 오래전에 푼 세트로 채운다.
+    /// 같은 크기의 세트 중 미풀이, 오래전에 푼 순으로 고른다. 그 크기가 부족할 때만 다른 크기로 대체한다.
     public static func testSets(from bank: ReadingBank, plan: ReadingTestPlan, lastSeen: [String: Date]) -> [ReadingSet] {
         let pool = bank.sets(of: plan.part)
         var used = Set<String>()
@@ -104,7 +107,7 @@ public enum ReadingPicker {
             let free = candidates.filter { !used.contains($0.id) }
             let unseen = free.filter { lastSeen[$0.id] == nil }
             let seen = free.filter { lastSeen[$0.id] != nil }.sorted { lastSeen[$0.id]! < lastSeen[$1.id]! }
-            let choice = unseen.first(where: wanted) ?? unseen.first ?? seen.first(where: wanted) ?? seen.first
+            let choice = unseen.first(where: wanted) ?? seen.first(where: wanted) ?? unseen.first ?? seen.first
             if let choice { used.insert(choice.id) }
             return choice
         }

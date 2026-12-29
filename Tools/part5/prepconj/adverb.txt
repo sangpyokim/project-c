@@ -1,0 +1,161 @@
+@01 therefore|그러므로|앞의 수치나 조건에서 뒤의 결론이 나온다. 반대되는 결과나 다른 선택지를 제시하는 관계가 아니다.|however,nevertheless,otherwise,alternatively,in contrast
+The tickets are sold out; _, no seats remain.|표가 매진되어 남은 좌석이 없다.
+The invoice was paid twice; _, one payment must be refunded.|청구액이 두 번 결제됐으므로 한 건은 환불해야 한다.
+All members can vote, and I am a member; _, I can vote.|모든 회원에게 투표권이 있고 나는 회원이므로 나도 투표할 수 있다.
+The hall holds 100 and we expect 120; _, we need extra space.|정원은 100명인데 120명이 올 예정이므로 추가 공간이 필요하다.
+@02 as a result|그 결과|먼저 생긴 사건이 뒤의 결과를 초래했다. 예시나 양보를 나타내는 표현은 맞지 않는다.|nevertheless,for instance,otherwise,even so,conversely
+A pipe burst upstairs; _, water flooded the lobby.|위층 배관이 터져 그 결과 로비가 물에 잠겼다.
+Staff received training in shortcuts; _, processing time fell by half.|직원들이 단축키를 배운 결과 처리 시간이 절반으로 줄었다.
+The freezer failed overnight; _, the ice cream melted.|밤새 냉동고가 고장 나 아이스크림이 녹았다.
+A storm knocked down power lines; _, the village lost electricity.|폭풍이 전선을 쓰러뜨려 마을이 정전됐다.
+The hotel lowered its rates sharply; _, bookings surged.|호텔이 요금을 대폭 내려 예약이 급증했다.
+@03 moreover|게다가|앞서 제시한 장점이나 단점에 같은 방향의 근거를 더한다. 앞뒤가 대조되는 내용이 아니다.|nevertheless,conversely,in contrast,otherwise,instead
+The sofa is comfortable; _, its covers are washable.|이 소파는 편안한 데다 덮개를 세탁할 수도 있다.
+The venue is expensive; _, it lacks parking.|행사장은 비싼 데다 주차장도 없다.
+The candidate has extensive experience; _, she speaks four languages.|지원자는 경험이 풍부한 데다 네 개 언어를 구사한다.
+Our plan saves energy; _, it reduces waste.|우리 계획은 에너지를 절약할 뿐 아니라 폐기물도 줄인다.
+The report is outdated; _, several figures are inaccurate.|보고서는 오래된 데다 일부 수치도 부정확하다.
+@04 nevertheless|그럼에도 불구하고|앞에서 예상되는 결과와 실제 결과가 어긋난다. 따라서 인과나 예시를 나타내는 표현은 맞지 않는다.|therefore,consequently,for example,similarly,accordingly
+Rain fell all afternoon; _, the match continued outdoors.|오후 내내 비가 내렸지만 경기는 야외에서 계속됐다.
+The price doubled; _, customers kept buying at the same rate.|가격이 두 배가 됐는데도 고객들은 같은 속도로 계속 구매했다.
+The route was longer; _, we arrived earlier than expected.|경로가 더 길었지만 예상보다 일찍 도착했다.
+The manual looked complicated; _, assembly took just five minutes.|설명서는 복잡해 보였지만 조립에는 5분밖에 걸리지 않았다.
+Several sponsors withdrew; _, the festival went ahead as planned.|여러 후원사가 빠졌는데도 축제는 계획대로 진행됐다.
+@05 furthermore|더욱이|뒤의 내용도 앞의 평가를 뒷받침하는 별개의 근거다. 대안이나 반전을 나타내지 않는다.|instead,even so,alternatively,in contrast,otherwise
+The site has ample parking; _, it is near a subway station.|부지는 주차 공간이 넉넉하고 게다가 지하철역과 가깝다.
+This fabric resists stains; _, it dries quickly.|이 원단은 얼룩에 강하고 게다가 빨리 마른다.
+The bid exceeded our budget; _, it omitted installation costs.|견적은 예산을 초과했고 더구나 설치비도 빠져 있었다.|예산 초과에 설치비 누락이라는 별개의 단점을 더하므로 furthermore가 맞다. 설치비 누락은 예산 초과의 예시가 아니므로 for instance는 어울리지 않는다.|otherwise,alternatively,for instance
+The course is tuition-free; _, textbooks are provided at no charge.|이 강좌는 수강료가 없으며 교재도 무료로 제공된다.|무료 수강이라는 혜택에 교재 무료 제공이라는 혜택을 더하므로 furthermore가 맞다. in contrast는 두 내용을 대조한다.
+The building lacks elevators; _, its doors are too narrow for wheelchairs.|건물에 승강기가 없고 게다가 문도 휠체어가 지나기에 좁다.
+@06 meanwhile|그동안, 한편|서로 다른 일이 같은 시간대에 진행된다. 순차적으로 일어나는 subsequently와 구별한다.|subsequently,afterward,otherwise,conversely,alternatively
+The chef is baking bread; _, I am setting the tables.|요리사가 빵을 굽는 동안 나는 식탁을 차리고 있다.|두 사람이 지금 각자 다른 일을 하고 있다. 같은 시간에 진행되는 동작을 연결하는 meanwhile이 적절하다. afterward는 그 이후를 뜻한다.
+The bus is being repaired; _, please wait here until it is ready.|버스를 수리하고 있으니 그동안 여기서 기다려 주세요.
+The day crew is unloading the truck; _, the night crew is still asleep.|주간 근무조가 트럭에서 짐을 내리는 동안 야간 근무조는 아직 자고 있다.
+Your room will be ready in ten minutes; _, enjoy coffee while you wait.|객실은 10분 후 준비되니 그동안 커피를 즐기세요.
+The actors were rehearsing onstage; _, the crew was testing the lights backstage.|배우들이 무대에서 리허설을 하는 동안 제작진은 무대 뒤에서 조명을 시험하고 있었다.|두 과거진행형이 서로 다른 장소에서 진행 중이던 일을 묘사한다. 동시성을 나타내는 meanwhile이 알맞다. conversely는 반대되는 관계를 나타낸다.|conversely,otherwise,alternatively
+@07 likewise|마찬가지로|앞의 행동이나 특성이 다른 대상에도 똑같이 적용된다. 반대 관계를 나타내는 표현은 어울리지 않는다.|conversely,in contrast,nevertheless,instead,alternatively
+The sales team met its quota; _, the support team achieved its target.|영업팀이 할당량을 채웠고 마찬가지로 지원팀도 목표를 달성했다.
+Northbound trains stop here; _, southbound trains make the same stop.|북행 열차가 여기에 서며 마찬가지로 남행 열차도 정차한다.
+Managers must wear badges; _, interns must display identification.|관리자는 명찰을 달아야 하며 인턴도 마찬가지로 신분증을 보여야 한다.
+The first printer jammed repeatedly; _, the second suffered frequent jams.|첫 프린터에서 종이가 자주 걸렸고 두 번째도 마찬가지였다.
+The museum closes on Mondays; _, the gallery is closed on Mondays.|박물관은 월요일에 쉬며 미술관도 마찬가지로 월요일에 쉰다.|두 시설이 같은 날 쉬므로 ‘마찬가지로’를 뜻하는 likewise가 맞다. in contrast는 차이를 보일 때 쓴다.
+@08 similarly|비슷하게, 마찬가지로|별개의 대상에서 유사한 양상이 반복된다. 차이나 인과를 나타내는 표현은 맞지 않는다.|in contrast,conversely,otherwise,instead,even so
+Tea sales grew ten percent; _, coffee sales rose by nine percent.|차 매출이 10퍼센트 늘었고 커피도 비슷하게 9퍼센트 늘었다.
+Wool shrinks in hot water; _, silk can shrink at high temperatures.|양모는 뜨거운 물에 줄며 비단도 마찬가지로 고온에서 줄 수 있다.
+The first survey showed strong support; _, the second found broad approval.|첫 설문에서 높은 지지가 나왔고 두 번째도 비슷하게 폭넓은 찬성을 보였다.
+The red model weighs a kilogram; _, the blue one weighs about a kilogram.|빨간색 모델은 무게가 1킬로그램이며 파란색 모델도 비슷하게 약 1킬로그램이다.|두 모델의 무게가 거의 같다는 공통점을 소개하므로 similarly가 맞다. conversely는 앞뒤의 관계가 반대일 때 쓴다.
+Coastal rents have risen this year; _, inland rents have increased over the same period.|올해 해안 지역 임대료가 올랐으며 같은 기간 내륙 지역 임대료도 상승했다.|지역은 다르지만 같은 기간에 임대료가 모두 올랐다. 두 지역의 비슷한 추세를 이어 주는 similarly가 알맞다.
+@09 instead|그 대신에|앞의 선택을 하지 않고 다른 방법을 택했다. 동시에 하나 더 한다는 의미가 아니다.|likewise,moreover,additionally,for instance,in addition
+We did not replace the motor; _, we repaired it.|모터를 교체하지 않고 대신 수리했다.
+The team abandoned the idea of flying; _, everyone took the train.|팀은 비행기를 포기하고 대신 모두 기차를 탔다.
+Do not mail cash; _, send a check.|현금을 우편으로 보내지 말고 대신 수표를 보내세요.
+She declined the promotion; _, she chose to remain a designer.|그녀는 승진을 거절하고 대신 디자이너로 남았다.
+We canceled the banquet; _, we held a small picnic.|우리는 연회를 취소하고 대신 작은 소풍을 열었다.
+@10 besides|게다가|앞의 판단을 지지하는 이유를 하나 더 보탠다. 앞의 이유를 취소하거나 반박하지 않는다.|even so,instead,nevertheless,otherwise,conversely
+I would skip that venue because it is noisy; _, it costs too much.|그곳은 시끄러워서 피하겠다. 게다가 너무 비싸다.
+There is no need to rush because we are early; _, the train is delayed.|일찍 왔으니 서두를 필요가 없다. 게다가 열차도 지연됐다.
+Let us walk since it is close; _, the weather is perfect.|가까우니 걸어가자. 게다가 날씨도 완벽하다.
+I cannot attend because I am working; _, I have no ticket.|근무 중이라 참석할 수 없다. 게다가 표도 없다.
+We should keep this desk because it is sturdy; _, it fits perfectly.|튼튼하니 이 책상을 두는 게 좋겠다. 게다가 크기도 딱 맞는다.
+@11 even so|그렇기는 해도|앞 사실을 인정하면서도 예상과 다른 결과를 말한다. 인과나 예시를 이어 주는 표현은 맞지 않는다.|hence,thus,for instance,accordingly,as a result
+We left an hour early; _, we barely caught the train.|한 시간 일찍 나왔는데도 겨우 기차를 탔다.
+The model is seven years old; _, it outperforms the latest version.|7년 된 모델인데도 최신형보다 성능이 좋다.
+The guide had a map; _, he got lost.|안내원은 지도가 있었는데도 길을 잃었다.
+All windows were shut; _, dust found its way inside.|창문이 모두 닫혔는데도 먼지가 안으로 들어왔다.
+The seminar was free; _, only three people came.|세미나는 무료였는데도 세 명밖에 오지 않았다.
+@12 in contrast|그와 대조적으로|같은 기준으로 비교한 두 대상의 특성이 뚜렷하게 다르다. similarly는 유사성을 나타낸다.|similarly,likewise,for instance,consequently,hence
+The lobby was crowded; _, the lounge was completely empty.|로비는 붐볐지만 그와 달리 휴게실은 텅 비었다.
+Last winter was mild; _, this winter has been unusually harsh.|지난겨울은 온화했지만 이번 겨울은 유난히 혹독하다.
+The old model weighed ten kilos; _, the new one weighs just two.|구형은 10킬로그램인 반면 신형은 2킬로그램에 불과하다.
+City sales rose sharply; _, rural sales fell steeply.|도시 매출은 급증한 반면 농촌 매출은 급락했다.
+The morning class is for beginners; _, the evening class requires advanced skills.|오전반은 초급용인 반면 저녁반은 고급 기술이 필요하다.
+@13 for example|예를 들어|앞에서 말한 범주에 해당하는 구체적인 한 사례를 소개한다. 반대 사례나 결과가 아니다.|in contrast,instead,otherwise,nevertheless,conversely
+Some services are free; _, we charge nothing for gift wrapping.|일부 서비스는 무료다. 예를 들어 선물 포장에는 돈을 받지 않는다.
+Several fabrics require special care; _, silk must be washed by hand.|일부 원단은 특별 관리가 필요하다. 예를 들어 비단은 손세탁해야 한다.
+Many jobs involve travel; _, inspectors visit factories nationwide.|출장이 필요한 직업이 많다. 예를 들어 검사관은 전국 공장을 방문한다.
+We offer several vegetarian dishes; _, our bean stew contains no meat.|채식 요리가 여러 가지다. 예를 들어 콩 스튜에는 고기가 없다.
+Some stores stay open late; _, the airport branch closes at midnight.|늦게까지 여는 매장이 있다. 예를 들어 공항점은 자정에 닫는다.
+@14 nonetheless|그럼에도|방해 요인에도 결과가 바뀌지 않은 양보 관계다. thus처럼 결과를 이끄는 표현은 맞지 않는다.|thus,as a result,for instance,similarly,consequently
+Our budget was cut; _, we completed every planned activity.|예산이 줄었는데도 계획한 활동을 모두 마쳤다.
+The hike was demanding; _, every beginner finished it.|등산이 힘들었는데도 초보자 전원이 완주했다.
+The package was badly dented; _, the glass inside was intact.|포장이 심하게 찌그러졌는데도 안의 유리는 온전했다.
+The hall had no microphones; _, everyone heard the speech clearly.|강당에 마이크가 없었는데도 모두가 연설을 똑똑히 들었다.
+The restaurant has no sign; _, it attracts large crowds.|식당에 간판이 없는데도 많은 손님이 몰린다.
+@15 consequently|그 결과|앞 사건 때문에 생긴 결과다. 앞과 무관한 대안이나 반전이 아니다.|alternatively,nevertheless,in contrast,otherwise,even so
+The only road was blocked; _, the trucks could not reach us.|유일한 도로가 막혀서 트럭이 우리에게 올 수 없었다.
+The customer entered an invalid address; _, the email bounced.|고객이 잘못된 주소를 입력해 이메일이 반송됐다.
+The battery was completely drained; _, the device would not start.|배터리가 완전히 방전돼 기기가 켜지지 않았다.
+The venue lost its license; _, all scheduled shows there were canceled.|공연장이 허가를 잃어 예정된 공연이 모두 취소됐다.
+We missed the deadline; _, our entry was rejected as late.|마감을 놓쳐 출품작이 지각 제출로 거절됐다.
+@16 accordingly|그에 따라|변경된 사정에 맞춰 후속 조치를 취한다. 앞의 사정과 반대되는 행동을 뜻하지 않는다.|in contrast,conversely,nevertheless,for instance,otherwise
+The guest list doubled; _, we doubled the food order.|참석자가 두 배가 돼 그에 따라 음식 주문도 두 배로 늘렸다.
+The schedule has changed; _, please adjust your travel plans.|일정이 바뀌었으니 그에 맞게 여행 계획을 조정하세요.
+The client requested fewer pages; _, we shortened the report.|고객이 분량 축소를 요청해 그에 따라 보고서를 줄였다.
+Demand shifted to weekends; _, we assigned more staff to Saturdays.|수요가 주말로 옮겨가 토요일에 직원을 더 배치했다.
+The deadline was moved up by a week; _, the team accelerated production.|마감일이 일주일 앞당겨져서 팀은 그에 따라 생산 속도를 높였다.|마감일이 앞당겨진 상황에 맞춰 생산을 서둘렀다. 앞 절의 변화에 따른 대응을 이끄는 accordingly가 적절하다.
+@17 additionally|추가로|기존 항목에 독립적인 항목을 추가한다. 둘 중 하나로 대체하는 상황이 아니다.|instead,conversely,in contrast,otherwise,nevertheless
+The fee covers accommodation; _, it includes breakfast.|요금에 숙박이 포함되고 추가로 아침 식사도 포함된다.
+The watch displays the time; _, it tracks heart rate.|이 시계는 시간을 표시하고 심박수도 측정한다.
+Applicants must submit a résumé; _, two references are required.|지원자는 이력서를 내야 하며 추천인도 두 명 필요하다.
+The lobby was repainted; _, all carpets were replaced as part of the renovation.|보수 공사로 로비를 다시 칠했고 추가로 카펫도 모두 교체했다.
+Members get priority seating; _, they receive a monthly newsletter.|회원은 우선 좌석 배정에 더해 매월 소식지도 받는다.
+@18 thus|따라서|앞 조건을 바탕으로 뒤의 논리적 결론이나 계산 결과를 도출한다. 대조 관계가 아니다.|even so,nevertheless,conversely,alternatively,in contrast
+Each box holds ten pens; _, six boxes hold sixty.|상자 하나에 펜이 10자루 들어가므로 여섯 상자에는 60자루가 들어간다.
+No bids met the minimum price; _, the item remained unsold.|최저가를 충족한 입찰이 없어 물건이 팔리지 않았다.
+The trip takes two hours each way; _, travel alone requires four hours.|편도 두 시간이므로 이동에만 네 시간이 든다.
+All exits were locked; _, nobody could leave through them.|출구가 모두 잠겨 아무도 그곳으로 나갈 수 없었다.
+Expenses exceeded revenue; _, the company recorded a loss.|비용이 매출을 초과해 회사가 손실을 기록했다.
+@19 hence|그러므로|앞 사실이 뒤 판단의 근거다. 예시를 들거나 반대 상황을 소개하지 않는다.|for example,otherwise,in contrast,even so,alternatively
+The coupon expired yesterday; _, it is no longer valid.|쿠폰이 어제 만료돼 더는 유효하지 않다.
+The files are identical; _, keeping both would be redundant.|파일이 같아서 둘 다 보관하면 중복이다.
+The flight is international; _, the airline requires a passport.|국제선이므로 항공사가 여권을 요구한다.
+Both candidates received 50 votes; _, the election ended in a tie.|두 후보가 각각 50표를 받아 선거가 동률로 끝났다.
+The factory lost power during the storm; _, all production lines came to a halt.|폭풍으로 공장이 정전되어 모든 생산 라인이 멈췄다.|공장 정전이 원인이고 생산 중단은 그 결과다. 인과관계를 나타내는 hence가 맞다. even so는 예상과 다른 결과를 이끈다.
+@20 conversely|반대로|조건의 방향이 뒤집히면서 결과도 반대가 된다. 같은 방향의 사례를 연결하는 likewise와 다르다.|likewise,similarly,for example,consequently,accordingly
+Heating makes the metal expand; _, cooling makes it contract.|가열하면 금속이 팽창하고 반대로 냉각하면 수축한다.
+A stronger currency makes imports cheaper; _, a weaker one makes them costlier.|통화가 강해지면 수입품이 싸지고 반대로 약해지면 비싸진다.
+Turning the dial right raises the volume; _, turning it left lowers it.|다이얼을 오른쪽으로 돌리면 음량이 커지고 반대로 왼쪽으로 돌리면 작아진다.
+Early payments earn discounts; _, late payments incur penalties.|조기 결제에는 할인이 적용되고 반대로 지연 결제에는 벌금이 붙는다.
+Longer leases reduce monthly rent; _, shorter leases increase it.|계약 기간이 길면 월세가 줄고 반대로 짧으면 늘어난다.
+@21 subsequently|그 후에|명시된 시점이 뒤로 이동한다. meanwhile은 동시에 진행되는 두 사건을 연결한다.|meanwhile,previously,simultaneously,beforehand,conversely
+The firm opened in May; _, it added a branch in July.|회사는 5월에 문을 열었고 이어 7월에 지점을 추가했다.
+Marta joined as an intern in 2018; _, she became a manager in 2022.|마르타는 2018년 인턴으로 입사해 이후 2022년에 관리자가 됐다.
+The draft was circulated on Monday; _, it was revised on Wednesday.|초안은 월요일에 회람됐고 이후 수요일에 수정됐다.
+We bought the land last winter; _, construction began this spring.|지난겨울 땅을 샀고 이후 올봄에 공사가 시작됐다.
+The parcel left the factory at dawn; _, it reached the port at noon.|소포는 새벽에 공장을 떠나 나중에 정오에 항구에 도착했다.
+@22 specifically|구체적으로 말하면|앞의 넓은 범위를 뒤에서 정확한 시간이나 수치로 좁힌다. 새로운 대안이나 반전이 아니다.|instead,otherwise,nevertheless,in contrast,alternatively
+We need a few more chairs; _, we need exactly seven.|의자가 몇 개 더 필요하다. 정확히는 일곱 개다.
+The meeting is next week; _, it starts at noon on Tuesday.|회의는 다음 주다. 정확히는 화요일 정오에 시작된다.
+One document is missing; _, we lack the signed lease.|서류 하나가 빠졌다. 구체적으로는 서명한 임대차 계약서다.
+The problem affects a single floor; _, only level four is affected.|한 층에만 문제가 있다. 정확히는 4층만 해당한다.
+The fee has risen slightly; _, it has increased by two dollars.|요금이 조금 올랐다. 정확히 2달러 인상됐다.
+@23 alternatively|다른 방법으로는|둘 중 하나만 택하면 되는 별개의 방법이다. 결과나 유사 사례를 나타내는 표현은 맞지 않는다.|hence,consequently,as a result,nevertheless,therefore
+You can reserve online; _, you can call us if you prefer.|온라인 예약도 가능하고 원하면 대신 전화해도 된다.
+Pay in full today; _, choose one of our installment plans.|오늘 전액을 결제하거나 다른 방법으로 분할 납부를 선택하세요.
+You may collect the order yourself; _, we can deliver it.|직접 수령해도 되고 대신 저희가 배송할 수도 있다.
+Take the stairs if you like; _, an elevator is available.|원하면 계단을 이용하세요. 다른 방법으로 승강기도 있습니다.
+You may submit a printed form; _, you can email a scan.|인쇄한 양식을 내거나 다른 방법으로 스캔본을 이메일로 보내세요.
+@24 in fact|실은, 사실은|앞의 부정이나 오해를 더 강한 사실로 바로잡는다. 단순한 예시나 시간 순서가 아니다.|subsequently,for example,meanwhile,accordingly,otherwise
+The store is not closing; _, it is opening two more branches.|매장이 문을 닫는 것은 아니다. 실은 지점 두 곳을 더 연다.
+Attendance at this year's conference did not fall; _, it reached a record high.|올해 학회 참석자 수는 줄지 않았으며 실은 역대 최고치를 기록했다.|동일한 행사에서 단순히 인원이 줄지 않은 정도를 넘어 최고치를 기록했다는 사실을 강조하므로 in fact가 맞다.|alternatively,otherwise,in contrast
+The repair was not expensive; _, it was completely free.|수리는 비싸지 않았다. 실은 완전히 무료였다.
+The report is far from finished; _, we have barely started it.|보고서는 완성과 거리가 멀다. 사실 이제 겨우 시작했다.
+He is no novice; _, he has trained our instructors for years.|그는 초보자가 아니다. 사실 그는 여러 해 동안 우리 강사들을 교육해 왔다.|초보가 아니라는 말을 뒷받침하는 구체적인 경력을 강조하므로 in fact가 맞다. meanwhile은 동시에 일어난 일을 소개한다.|otherwise,alternatively,meanwhile
+@25 in addition|게다가|한 항목을 그대로 두고 다른 혜택이나 요건을 더한다. in addition to 뒤에는 명사구가 필요하다.|in addition to,instead,conversely,otherwise,in contrast
+The clinic offers dental care; _, it provides eye exams.|진료소는 치과 진료 외에 눈 검사도 제공한다.
+The renovation budget covers new desks; _, it includes funds for chair repairs.|사무실 개보수 예산에는 새 책상 구입비와 의자 수리비가 포함된다.|새 책상 구입비에 의자 수리비라는 별개 항목을 더하므로 in addition이 맞다. in addition to는 뒤에 명사구나 동명사가 필요하다.|in contrast,for instance,in addition to
+The rent covers heating; _, water is included at no extra cost.|월세에 난방비가 포함되고 수도료도 추가 부담 없이 포함된다.
+Each kit contains a brush; _, it comes with two sponges.|키트마다 솔이 하나 있고 스펀지도 두 개 들어 있다.
+The campaign reached new buyers; _, it increased repeat orders.|캠페인은 신규 고객에게 도달했고 재주문도 늘렸다.
+@26 for instance|예를 들면|일반적인 설명에서 구체적인 사례 하나로 이어진다. 대조나 대체 관계가 아니다.|instead,even so,conversely,otherwise,nevertheless
+Some fees are optional; _, you can decline the insurance charge.|일부 요금은 선택 사항이다. 예를 들면 보험료 납부를 거절할 수 있다.
+Many tasks are automated; _, receipts are emailed without staff input.|많은 업무가 자동화됐다. 예를 들어 직원 개입 없이 영수증이 이메일로 간다.
+We sell local produce; _, these apples come from a nearby farm.|현지 농산물을 판매한다. 예를 들어 이 사과는 인근 농장에서 왔다.
+Certain items are fragile; _, these glass bowls break easily.|일부 물품은 약하다. 예를 들어 이 유리 그릇은 쉽게 깨진다.
+Several roles require uniforms; _, all ushers wear blue jackets.|몇몇 직무는 유니폼이 필요하다. 예를 들어 안내원은 모두 파란 재킷을 입는다.
+@27 in particular|특히|앞에서 말한 여럿 중 한 대상을 두드러지게 강조한다. 반대 사례를 소개하는 것이 아니다.|otherwise,conversely,in contrast,instead,nevertheless
+All desserts sold well; _, the lemon tart set a sales record.|디저트가 모두 잘 팔렸고 특히 레몬 타르트는 판매 기록을 세웠다.
+Several sections need work; _, the introduction needs the most attention.|몇 부분에 손질이 필요하며 특히 도입부에 가장 신경 써야 한다.
+Many volunteers helped; _, Rosa contributed more hours than anyone else.|많은 자원봉사자가 도왔고 특히 로사는 가장 많은 시간을 할애했다.
+Costs rose across all categories; _, fuel showed the steepest increase.|모든 항목의 비용이 올랐고 특히 연료비가 가장 많이 올랐다.
+Visitors praised every exhibit; _, the dinosaur display drew the most compliments.|관람객이 모든 전시를 칭찬했고 특히 공룡 전시가 가장 큰 호평을 받았다.

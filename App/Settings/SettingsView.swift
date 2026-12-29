@@ -14,6 +14,7 @@ struct SettingsView: View {
     @AppStorage(SettingsKey.autoplaySound) private var autoplaySound = true
     @AppStorage(SettingsKey.playInSilentMode) private var playInSilentMode = true
     @AppStorage(SettingsKey.showNoteExtras) private var showNoteExtras = true
+    @AppStorage(SettingsKey.speechVoice) private var speechVoiceID = ""
 
     @State private var cardCount = 0
     @State private var deckCount = 0
@@ -61,6 +62,11 @@ struct SettingsView: View {
                 Section("소리") {
                     Toggle("소리 자동 재생", isOn: $autoplaySound)
                     Toggle("무음 모드에서도 소리 재생", isOn: $playInSilentMode)
+                    NavigationLink {
+                        SpeechVoiceListView()
+                    } label: {
+                        LabeledContent("예문 읽기 음성", value: speechVoiceName)
+                    }
                 }
 
                 Section {
@@ -95,6 +101,11 @@ struct SettingsView: View {
                 Task { await NotificationScheduler.shared.reschedule(context: context) }
             }
         }
+    }
+
+    private var speechVoiceName: String {
+        guard !speechVoiceID.isEmpty else { return "자동" }
+        return SpeechVoices.chosenVoice()?.name ?? "자동"
     }
 
     private var notificationTime: Binding<Date> {

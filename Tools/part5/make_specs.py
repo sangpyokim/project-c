@@ -46,8 +46,11 @@ if os.path.exists(APP_JSON):
         if q.get("noteId"): used.add(q["noteId"])
 for path in glob.glob(os.path.join(DATA, "in", "spec-g*.json")):
     used |= {w["noteId"] for w in json.load(open(path, encoding="utf-8"))["vocabWords"]}
-start = max(chunks, default=0) + 1
-if start + count - 1 > 99:
+# 전접부 확장판의 고정 ID(g91~g94)는 일반 생성 묶음과 별도로 관리한다.
+reserved = set(range(91, 95))
+start = max(chunks - reserved, default=0) + 1
+numbers = [n for n in range(start, 100) if n not in reserved]
+if count > len(numbers):
     sys.exit("묶음 번호는 g99까지만 쓸 수 있습니다.")
 
 if os.path.exists(WORDS):
@@ -65,8 +68,9 @@ if len(pool) < need:
 
 os.makedirs(os.path.join(DATA, "in"), exist_ok=True)
 for k in range(count):
-    chunk = f"g{start + k:02d}"
-    spec = {"chunk": chunk, "theme": THEMES[(start + k - 1) % len(THEMES)], "counts": MIX,
+    number = numbers[k]
+    chunk = f"g{number:02d}"
+    spec = {"chunk": chunk, "theme": THEMES[(number - 1) % len(THEMES)], "counts": MIX,
             "vocabWords": pool[k * MIX["vocab"]:(k + 1) * MIX["vocab"]]}
     json.dump(spec, open(os.path.join(DATA, "in", f"spec-{chunk}.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print("명세", chunk, spec["theme"].split(" (")[0])

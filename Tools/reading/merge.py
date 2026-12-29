@@ -87,7 +87,10 @@ def convert(item, keep):
         out["evidence"] = [{"p": p, "b": b, "u": u} for p, b, u in refs]
         if q.get("paraphrases"): out["paraphrases"] = q["paraphrases"]
         questions.append(out)
-    return {"id": item["id"], "part": item["part"], "passages": passages, "questions": questions}
+    result = {"id": item["id"], "part": item["part"], "passages": passages, "questions": questions}
+    if item.get("advanced") is True:
+        result["advanced"] = True
+    return result
 
 
 passed = []

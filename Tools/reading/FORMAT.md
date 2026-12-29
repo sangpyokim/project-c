@@ -24,6 +24,7 @@
 ```
 
 - `id`: 명세(`spec-<묶음>.json`)의 세트 id 그대로.
+- `advanced` (선택, 기본값 `false`)가 `true`이면 일반 연습과 실전 외에 고난도 연습에서도 이 세트를 고를 수 있다. Part 6은 문맥을 읽어야 구별할 수 있는 오답을 넣고, Part 7은 떨어진 단서나 예외 조건을 조합해 답을 찾도록 구성한다.
 - `part`: 6 또는 7.
 - `kind`: `email` `letter` `memo` `notice` `article` `advertisement` `chat` `form` `webpage` `review` `information` 중 하나 (명세대로).
 

@@ -90,7 +90,7 @@ final class NotificationPlannerTests: XCTestCase {
         let learning = try? XCTUnwrap(plans.first { $0.kind == .learning })
         XCTAssertEqual(learning?.fireDate, date(2, 20, 40))
         XCTAssertEqual(learning?.identifier, "learning")
-        // 그 시각에 볼 수 있는 카드: id 4(이미 due), 1(due), 2(20분 이내) = 3
-        XCTAssertEqual(learning?.badge, 3)
+        // 그 시각에 볼 수 있는 카드: id 4(이미 due), 1(due) = 2
+        XCTAssertEqual(learning?.badge, 2)
     }
 }

@@ -27,6 +27,93 @@ final class ReadingTests: XCTestCase {
 
     // MARK: 문제 파일
 
+    private func appBank() throws -> ReadingBank {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent() // Tests
+            .deletingLastPathComponent().deletingLastPathComponent() // 프로젝트
+        let data = try Data(contentsOf: root.appendingPathComponent("App/Resources/ReadingSets.json"))
+        let bank = try ReadingBank.decode(data)
+        let raw = try JSONDecoder().decode([ReadingSet].self, from: data)
+        XCTAssertEqual(bank.sets.map(\.id), raw.map(\.id), "앱에서 제외되는 세트가 없어야 한다")
+        return bank
+    }
+
+    func testAppReadingQuestionsAndEvidence() throws {
+        let bank = try appBank()
+        XCTAssertEqual(Set(bank.sets.map(\.id)).count, bank.sets.count)
+        let questions = bank.sets.flatMap(\.questions)
+        XCTAssertEqual(Set(questions.map(\.id)).count, questions.count)
+        for question in questions {
+            XCTAssertNotNil(question.skill, question.id)
+            XCTAssertFalse(question.explanation.isEmpty, question.id)
+            if question.skill == .crossRef {
+                XCTAssertGreaterThanOrEqual(Set(question.evidence.map(\.p)).count, 2, question.id)
+            }
+        }
+        XCTAssertGreaterThanOrEqual(questions.filter { $0.skill == .insertion }.count, ReadingAnalysis.minimumAttempts)
+        // 인터넷 불만을 밝힌 두 문장과 취소 시점을 비교할 때 필요한 두 날짜를 인정한다.
+        let internet = try XCTUnwrap(bank.question("s06-05-q2")).question.evidence
+        XCTAssertTrue(internet.contains(ReadingRef(p: 0, b: 4, u: 0)))
+        XCTAssertTrue(internet.contains(ReadingRef(p: 0, b: 4, u: 1)))
+        let multi = try XCTUnwrap(bank.question("m02-04-q5")).question.evidence
+        XCTAssertTrue(multi.contains(ReadingRef(p: 2, b: 0, u: 2)))
+        XCTAssertTrue(multi.contains(ReadingRef(p: 0, b: 3, u: 2)))
+    }
+
+    func testAdvancedPracticeFromAppBank() throws {
+        let bank = try appBank()
+        let filter = ReadingFilter(advancedOnly: true)
+        for part in [ReadingPart.part6, .part7] {
+            let sets = bank.sets(of: part)
+            let advanced = sets.filter(\.isAdvanced)
+            XCTAssertLessThan(advanced.count, sets.count)
+            XCTAssertGreaterThanOrEqual(advanced.flatMap(\.questions).count, 32)
+            XCTAssertTrue(sets.allSatisfy(ReadingFilter.all.matches))
+            var asked = Set<String>()
+            for expected in advanced {
+                let next = ReadingPicker.nextPractice(in: bank, part: part, filter: filter, lastSeen: [:], skipping: asked)
+                XCTAssertEqual(next?.id, expected.id)
+                asked.insert(expected.id)
+            }
+            XCTAssertNil(ReadingPicker.nextPractice(in: bank, part: part, filter: filter, lastSeen: [:], skipping: asked))
+        }
+        let multiple = ReadingFilter(skills: [.crossRef], layout: .triple, advancedOnly: true)
+        let next = try XCTUnwrap(ReadingPicker.nextPractice(in: bank, part: .part7, filter: multiple, lastSeen: [:]))
+        XCTAssertTrue(next.isAdvanced)
+        XCTAssertEqual(next.layout, .triple)
+        XCTAssertTrue(next.questions.contains { $0.skill == .crossRef })
+    }
+
+    func testAppBankKeepsTestLengthWhenSomeSizesRunOut() throws {
+        let bank = try appBank()
+        for (plan, freshRounds) in [(ReadingTestPlan.part6, 12), (.part7Mini, 5), (.part7Full, 3)] {
+            var seen: [String: Date] = [:]
+            for round in 0..<(freshRounds + 2) {
+                let sets = ReadingPicker.testSets(from: bank, plan: plan, lastSeen: seen)
+                XCTAssertEqual(Set(sets.map(\.id)).count, plan.setCount)
+                XCTAssertEqual(sets.flatMap(\.questions).count, plan.questionCount)
+                XCTAssertEqual(sets.filter { $0.layout == .single }.map(\.questions.count), plan.singleQuestionCounts)
+                for set in sets {
+                    if round < freshRounds { XCTAssertNil(seen[set.id], set.id) }
+                    seen[set.id] = day0.addingTimeInterval(Double(round))
+                }
+            }
+        }
+    }
+
+    func testPart7FullAfterSinglePassagePractice() throws {
+        let bank = try appBank()
+        let filter = ReadingFilter(layout: .single)
+        var seen: [String: Date] = [:]
+        let singles = bank.sets(of: .part7).filter(filter.matches)
+        for index in singles.indices {
+            let set = try XCTUnwrap(ReadingPicker.nextPractice(in: bank, part: .part7, filter: filter, lastSeen: seen))
+            seen[set.id] = day0.addingTimeInterval(Double(index))
+            let full = ReadingPicker.testSets(from: bank, plan: .part7Full, lastSeen: seen)
+            XCTAssertEqual(full.flatMap(\.questions).count, 54, "단일 지문 \(index + 1)세트 연습 후 실전")
+        }
+    }
+
     func testDecodeAppFormat() throws {
         let json = """
         [{"id":"s01-01","part":7,"passages":[{"kind":"email","blocks":[
@@ -164,7 +251,7 @@ final class ReadingTests: XCTestCase {
         let next = ReadingPicker.testSets(from: bank, plan: .part7Mini, lastSeen: seen)
         XCTAssertEqual(next.map(\.id), ["two2", "two3", "three1", "three2", "four2", "d2", "t1"])
 
-        // 원하는 문제 수의 세트가 모자라면 다른 세트로, 그것도 모자라면 푼 세트로 채운다.
+        // 이미 푼 세트도 같은 문제 수를 우선하고, 그 크기가 부족할 때만 다른 크기로 채운다.
         let full = ReadingPicker.testSets(from: bank, plan: .part7Full, lastSeen: seen)
         XCTAssertEqual(full.filter { $0.layout == .single }.count, 8, "단일 지문은 있는 만큼만")
         XCTAssertEqual(full.filter { $0.layout == .double }.map(\.id), ["d2", "d1"])

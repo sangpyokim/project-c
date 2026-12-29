@@ -145,7 +145,7 @@ struct DeckListView: View {
             .task(id: model.summary?.refreshAt) {
                 guard let refreshAt = model.summary?.refreshAt else { return }
                 let delay = refreshAt.timeIntervalSinceNow
-                if delay > 0 { try? await Task.sleep(for: .seconds(delay + 1)) }
+                if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
                 guard !Task.isCancelled else { return }
                 reload()
             }

@@ -11,7 +11,6 @@ final class AudioPlayer: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDel
     /// 예문을 처음 읽을 때 만든다(읽지 않으면 음성 엔진을 띄우지 않는다).
     private var synthesizer: AVSpeechSynthesizer?
     private var utteranceID: ObjectIdentifier?
-    private lazy var englishVoice: AVSpeechSynthesisVoice? = Self.bestEnglishVoice()
     /// 오디오 세션 설정·활성화는 수십 ms 걸릴 수 있어 메인 스레드 밖에서, 순서대로 한다.
     private static let sessionQueue = DispatchQueue(label: "com.mark.projectc.flashcards.audio-session", qos: .userInitiated)
     private var queue: [URL] = []
@@ -84,7 +83,7 @@ final class AudioPlayer: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDel
 
     private func speakUtterance(_ text: String) {
         let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = englishVoice
+        utterance.voice = SpeechVoices.current()
         // 기본 속도(0.5)는 학습용으로 약간 빠르다.
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate * 0.92
         let synthesizer = self.synthesizer ?? AVSpeechSynthesizer()
@@ -93,13 +92,6 @@ final class AudioPlayer: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDel
         self.synthesizer = synthesizer
         utteranceID = ObjectIdentifier(utterance)
         synthesizer.speak(utterance)
-    }
-
-    /// 설치된 미국 영어 음성 중 가장 좋은 것(프리미엄 > 향상됨 > 기본).
-    /// 설정 › 손쉬운 사용 › 읽기 및 말하기 › 음성에서 더 좋은 음성을 받으면 그걸 쓴다.
-    private static func bestEnglishVoice() -> AVSpeechSynthesisVoice? {
-        let voices = AVSpeechSynthesisVoice.speechVoices().filter { $0.language == "en-US" }
-        return voices.max { $0.quality.rawValue < $1.quality.rawValue } ?? AVSpeechSynthesisVoice(language: "en-US")
     }
 
     private func url(for name: String, in directory: URL) -> URL {

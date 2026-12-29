@@ -30,6 +30,7 @@ final class ReviewSession {
         var id: Int { rating.rawValue }
     }
 
+    private let sessionStart = Date()
     let deckId: Int64
     private(set) var deckName = ""
     private(set) var phase: Phase = .loading
@@ -154,7 +155,7 @@ final class ReviewSession {
 
     private func showNext() throws {
         guard let snapshot else { return }
-        let queue = Perf.measure("queue.build") { snapshot.queue(for: deckId) }
+        let queue = Perf.measure("queue.build") { snapshot.queue(for: deckId, sessionStart: sessionStart) }
         counts = queue.counts
 
         var forcedId: Int64?
@@ -189,7 +190,7 @@ final class ReviewSession {
         }
         prefetched = nil
         // 지금 카드를 답하면 큐에서 빠지므로, 그다음 카드는 큐 순서에서 지금 카드 다음이다.
-        let order = queue.learningDue + queue.reviews + queue.newCards + queue.learnAhead
+        let order = queue.learningDue + queue.reviews + queue.newCards
         upcomingId = order.first { $0 != nextId }
         present(next)
     }
@@ -415,7 +416,7 @@ final class ReviewSession {
                 try reloadSnapshot(now: now)
             }
             if let snapshot {
-                counts = snapshot.queue(for: deckId).counts
+                counts = snapshot.queue(for: deckId, sessionStart: sessionStart).counts
                 summary = nil
             }
 

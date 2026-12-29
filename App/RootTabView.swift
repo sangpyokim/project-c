@@ -47,22 +47,48 @@ enum ToeicPart: String, CaseIterable, Hashable {
 }
 
 /// 토익 탭: 위쪽 선택 막대로 Part 5·6·7을 오간다. 파트마다 첫 화면이 따로 있다.
+///
+/// 선택 이벤트를 처리하는 동안 내비게이션 막대와 목적지 등록이 사라지지 않도록
+/// 스택과 툴바는 유지하고 고정된 컨테이너 안의 본문만 교체한다.
 struct ToeicTabView: View {
     /// 마지막으로 보던 파트로 다시 연다.
     @SceneStorage("toeicPart") private var part: ToeicPart = .part5
+    @State private var path = NavigationPath()
+    #if DEBUG
+    @State private var appliedLaunchPart = false
+    #endif
+
+    private var homeSelection: Binding<ToeicPart> {
+        Binding(get: { part }, set: { next in
+            // 상세 화면으로 이동한 뒤 늦게 전달된 선택 이벤트는 무시한다.
+            guard path.isEmpty, next != part else { return }
+            part = next
+        })
+    }
 
     var body: some View {
-        Group {
-            switch part {
-            case .part5: Part5HomeView(selection: $part)
-            case .part6: ReadingHomeView(part: .part6, selection: $part)
-            case .part7: ReadingHomeView(part: .part7, selection: $part)
+        NavigationStack(path: $path) {
+            VStack(spacing: 0) {
+                switch part {
+                case .part5: Part5HomeView(path: $path)
+                case .part6: ReadingHomeView(part: .part6, path: $path)
+                case .part7: ReadingHomeView(part: .part7, path: $path)
+                }
             }
+            .navigationTitle(part.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) { ToeicPartPicker(selection: homeSelection) }
+            }
+            .navigationDestination(for: Part5Route.self, destination: Part5HomeView.destination)
+            .navigationDestination(for: ReadingRoute.self, destination: ReadingHomeView.destination)
         }
         #if DEBUG
         .onAppear {
+            guard !appliedLaunchPart else { return }
+            appliedLaunchPart = true
             if let value = UserDefaults.standard.string(forKey: "openTab"), let requested = ToeicPart(rawValue: value) {
-                part = requested
+                homeSelection.wrappedValue = requested
             }
         }
         #endif

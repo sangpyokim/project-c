@@ -199,17 +199,21 @@ public struct ReadingSet: Codable, Sendable, Hashable, Identifiable {
     public let partID: Int
     public let passages: [ReadingPassage]
     public let questions: [ReadingQuestion]
+    // 기존 세트에는 난이도 필드가 없다.
+    private let advanced: Bool?
+    public var isAdvanced: Bool { advanced == true }
 
     enum CodingKeys: String, CodingKey {
-        case id, passages, questions
+        case id, passages, questions, advanced
         case partID = "part"
     }
 
-    public init(id: String, part: ReadingPart, passages: [ReadingPassage], questions: [ReadingQuestion]) {
+    public init(id: String, part: ReadingPart, passages: [ReadingPassage], questions: [ReadingQuestion], isAdvanced: Bool = false) {
         self.id = id
         self.partID = part.rawValue
         self.passages = passages
         self.questions = questions
+        self.advanced = isAdvanced ? true : nil
     }
 
     public var part: ReadingPart { ReadingPart(rawValue: partID) ?? .part7 }

@@ -16,7 +16,7 @@ public struct StudySummary: Sendable, Equatable {
 
     /// 오늘 다시 볼 학습 카드 (지금 볼 카드와 겹치지 않는다)
     public struct NextLearning: Sendable, Equatable {
-        /// 큐에 다시 나오는 시각 (가장 빠른 due − 20분 앞당김, 분 단위 올림)
+        /// 큐에 다시 나오는 시각
         public var availableAt: Date
         /// 그 시각에 볼 수 있게 되는 장수
         public var count: Int
@@ -28,7 +28,7 @@ public struct StudySummary: Sendable, Equatable {
     }
 
     public var status: Status
-    /// 지금 볼 카드 (현재 큐와 같은 수, 20분 이내 학습 카드 포함)
+    /// 지금 볼 카드
     public var current: DeckCounts
     /// 지금 볼 카드가 있는 덱 (전체 요약이면 최상위 덱들)
     public var availableDeckIds: [Int64]
@@ -55,7 +55,7 @@ public enum StudySummaryBuilder {
         return summarize(roots: roots, hierarchy: hierarchy, cards: cards, doneToday: doneToday, now: now, studyDay: studyDay)
     }
 
-    /// 현재 큐(StudyQueueBuilder)를 그대로 써서 덱별 한도·20분 앞당김·학습일 경계를 맞춘다.
+    /// 현재 큐(StudyQueueBuilder)를 그대로 써서 덱별 한도·예정 시각·학습일 경계를 맞춘다.
     static func summarize(
         roots: [Int64], hierarchy: DeckHierarchy, cards: [QueueCard], doneToday: [DoneReview], now: Date, studyDay: StudyDay
     ) -> StudySummary {
@@ -91,10 +91,7 @@ public enum StudySummaryBuilder {
 
         var nextLearning: StudySummary.NextLearning?
         if let earliest = laterDues.min() {
-            // 큐에 다시 나오는 시각 = due − 20분. 표시 시각이 되면 이미 볼 수 있도록 분 단위로 올린다.
-            let availableAt = ceilToMinute(earliest.addingTimeInterval(-StudyQueueBuilder.learnAheadLimit))
-            let cutoff = availableAt.addingTimeInterval(StudyQueueBuilder.learnAheadLimit)
-            nextLearning = .init(availableAt: availableAt, count: laterDues.filter { $0 <= cutoff }.count)
+            nextLearning = .init(availableAt: earliest, count: laterDues.filter { $0 == earliest }.count)
         }
 
         let status: StudySummary.Status
@@ -115,11 +112,6 @@ public enum StudySummaryBuilder {
             refreshAt: min(nextLearning?.availableAt ?? dayEnd, dayEnd)
         )
     }
-
-    static func ceilToMinute(_ date: Date) -> Date {
-        let seconds = date.timeIntervalSince1970
-        return Date(timeIntervalSince1970: (seconds / 60).rounded(.up) * 60)
-    }
 }
 
 /// 요약 문구
@@ -135,7 +127,14 @@ public enum StudySummaryText {
 
     /// "오후 8시 40분에 2장 다시 보기"
     public static func nextLearning(_ next: StudySummary.NextLearning, calendar: Calendar) -> String {
-        "\(time(next.availableAt, calendar: calendar))에 \(next.count)장 다시 보기"
+        let date = next.availableAt
+        var label = time(date, calendar: calendar)
+        let second = calendar.component(.second, from: date)
+        if second > 0 {
+            if calendar.component(.minute, from: date) == 0 { label += " 0분" }
+            label += " \(second)초"
+        }
+        return "\(label)에 \(next.count)장 다시 보기"
     }
 
     /// "내일 복습 12장 예정" (없으면 nil)

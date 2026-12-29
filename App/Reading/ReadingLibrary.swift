@@ -30,6 +30,7 @@ final class ReadingLibrary {
     /// 파트별 세트 수·문제 수, 유형별 문제 수 (읽을 때 한 번 센다)
     private(set) var setCounts: [ReadingPart: Int] = [:]
     private(set) var questionCounts: [ReadingPart: Int] = [:]
+    private(set) var advancedCounts: [ReadingPart: Int] = [:]
     private(set) var skillCounts: [ReadingSkill: Int] = [:]
     private(set) var layoutCounts: [ReadingLayout: Int] = [:]
 
@@ -55,6 +56,7 @@ final class ReadingLibrary {
             for set in bank.sets {
                 setCounts[set.part, default: 0] += 1
                 questionCounts[set.part, default: 0] += set.questions.count
+                if set.isAdvanced { advancedCounts[set.part, default: 0] += set.questions.count }
                 if set.part == .part7 { layoutCounts[set.layout, default: 0] += 1 }
                 for question in set.questions {
                     if let skill = question.skill { skillCounts[skill, default: 0] += 1 }

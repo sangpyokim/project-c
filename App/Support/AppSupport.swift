@@ -39,6 +39,8 @@ enum SettingsKey {
     static let playInSilentMode = "playInSilentMode"
     /// 카드 뒷면 아래에 예문·동의어를 보여준다
     static let showNoteExtras = "showNoteExtras"
+    /// 예문 읽기 음성 (AVSpeechSynthesisVoice.identifier). 비어 있으면 가장 좋은 음성을 자동으로 고른다
+    static let speechVoice = "speechVoice"
     static let didRequestNotificationPermission = "didRequestNotificationPermission"
 
     static let defaults: [String: Any] = [
